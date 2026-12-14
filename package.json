@@ -1,0 +1,9 @@
+{
+  "name": "order-demo-tests",
+  "version": "0.0.1",
+  "private": true,
+  "description": "家庭点餐小程序测试（纯 Node，不开微信开发者工具；测试文件在 tests/，不修改业务代码）",
+  "scripts": {
+    "test": "node tests/api-permission.test.js"
+  }
+}

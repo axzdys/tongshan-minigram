@@ -1,0 +1,181 @@
+<view class="page">
+  <!-- 顶部：厨师信息 -->
+  <view class="top">
+    <view class="top-chef">
+      <text class="top-emoji">{{chef ? '👨‍🍳' : '🍳'}}</text>
+      <view class="top-info">
+        <view class="top-title">{{chef ? ('今天 ' + chef.nick + ' 下厨' + (chef.isMe ? '（你掌勺）' : '')) : '今天还没人下厨'}}</view>
+        <view class="top-sub">
+          <block wx:if="{{finished}}">✅ 已完成今日菜品 · {{finishedChefNick}}今晚辛苦啦</block>
+          <block wx:elif="{{progressText}}">🔥 当前进度：{{progressText}} · 今日 {{count}} 单</block>
+          <block wx:elif="{{count > 0}}">今日已点 {{count}} 单<block wx:if="{{waitConfirm > 0}}"> · 待确认 {{waitConfirm}} 单</block></block>
+          <block wx:else>点单后这里会汇总成「今日要做的菜」</block>
+        </view>
+      </view>
+    </view>
+
+    <!-- 厨师：确认订单（独立按钮）；出锅后变成「已完成今日菜品」 -->
+    <view wx:if="{{finished}}" class="confirm-btn done">✅ 已完成今日菜品</view>
+    <view wx:elif="{{canManage && waitConfirm > 0}}" class="confirm-btn" bindtap="confirmOrders" hover-class="btn-hover">
+      ✅ 确认订单（{{waitConfirm}} 单）
+    </view>
+    <view wx:elif="{{canManage && progress}}" class="confirm-btn confirmed">✅ 已确认接单</view>
+
+    <!-- 编辑今日要做的菜（不是总菜单）；出锅后今日菜品已收起 -->
+    <view wx:if="{{!finished}}" class="edit-today" bindtap="openEdit" hover-class="btn-hover">
+      <text>✏️ 编辑今日要做的菜</text>
+      <text class="edit-today-hint">卖完 / 来不及做，可删除或替换，并通知点菜的人</text>
+    </view>
+  </view>
+
+  <!-- 进度按钮：绿=已完成、橙=正在进行、红=未进行；只能点紧邻的下一个 -->
+  <view wx:if="{{progress || finished}}" class="progress-card">
+    <view class="pc-head">
+      <text class="pc-title">今日进度</text>
+      <text class="pc-stage">{{progressText}}</text>
+    </view>
+    <view class="pc-bar">
+      <block wx:for="{{steps}}" wx:key="key">
+        <view class="pc-node pc-{{item.state}} {{item.clickable ? 'pc-clickable' : ''}}"
+              data-idx="{{item.idx}}" bindtap="onStepTap" hover-class="btn-hover">
+          <text class="pc-dot">{{item.state === 'done' ? '✓' : (item.idx + 1)}}</text>
+          <text class="pc-label">{{item.short}}</text>
+        </view>
+        <view wx:if="{{item.idx < steps.length - 1}}" class="pc-line {{item.lineOn ? 'on' : ''}}"></view>
+      </block>
+    </view>
+    <view wx:if="{{canManage && !finished}}" class="pc-manage">
+      <view wx:if="{{progressIdx > 0}}" class="pc-mbtn" bindtap="rollback" hover-class="btn-hover">↩ 退回上一环节</view>
+      <view class="pc-mbtn pc-mbtn-danger" bindtap="cancelAccept" hover-class="btn-hover">✕ 取消接单</view>
+      <view class="pc-hint">按顺序推进：点红色的下一个按钮，全员订单同步更新</view>
+    </view>
+    <view wx:elif="{{finished}}" class="pc-hint pc-hint-done">今日已完成，进度锁定 · 辛苦今天的厨师啦</view>
+    <view wx:else class="pc-hint">厨师推进后，你的订单会自动同步（停留本页也会刷新）</view>
+  </view>
+
+  <view wx:if="{{loading}}" class="loading">加载中…</view>
+
+  <!-- 出锅终态：今日要做的菜不再显示，只留一张完成卡片 -->
+  <view wx:elif="{{finished}}" class="done-card">
+    <view class="done-emoji">🎉</view>
+    <view class="done-title">已完成今日菜品</view>
+    <view class="done-sub">{{finishedChefNick}}今晚辛苦啦 · 今日订单已全部完成</view>
+  </view>
+
+  <block wx:else>
+    <view wx:if="{{count === 0}}" class="empty">今天还没有人点单～</view>
+
+    <block wx:else>
+      <view class="section-title">今日要做的菜（按份数排序）</view>
+      <view wx:for="{{dishes}}" wx:key="dishId" class="dish-card">
+        <view class="dc-head">
+          <image wx:if="{{item.image}}" class="dc-img" src="{{item.image}}" mode="aspectFill" lazy-load="true" />
+          <text wx:else class="dc-emoji">{{item.emoji}}</text>
+          <text class="dc-name">{{item.name}}</text>
+          <text class="dc-qty">共 {{item.totalQty}} 份</text>
+        </view>
+        <view wx:if="{{item.comments.length > 0}}" class="dc-eaters">
+          <view wx:for="{{item.comments}}" wx:for-item="c" wx:key="who" class="dc-eater">
+            <image wx:if="{{c.avatarType === 'img'}}" class="dc-eater-avatar" src="{{c.avatarValue}}" mode="aspectFill" lazy-load />
+            <view wx:elif="{{c.avatarType === 'emoji'}}" class="dc-eater-avatar dc-eater-emoji">{{c.avatarValue}}</view>
+            <view wx:else class="dc-eater-avatar dc-eater-initial">{{c.initial}}</view>
+            <text class="dc-eater-name">{{c.who}}</text>
+            <text wx:if="{{c.note}}" class="dc-eater-note">{{c.note}}</text>
+          </view>
+        </view>
+        <view wx:else class="dc-no-comment">暂无备注</view>
+      </view>
+
+      <view class="section-title">全家人的备注（按成员）</view>
+      <view wx:for="{{members}}" wx:key="who" class="member-card">
+        <view class="mc-head">{{item.who}}</view>
+        <view wx:if="{{item.orderNote}}" class="mc-line">整体备注：{{item.orderNote}}</view>
+        <view wx:if="{{item.dishNotes.length > 0}}">
+          <view wx:for="{{item.dishNotes}}" wx:for-item="dn" wx:key="dish" class="mc-line">
+            {{dn.dish}}：{{dn.note}}
+          </view>
+        </view>
+        <view wx:if="{{!item.orderNote && item.dishNotes.length === 0}}" class="mc-none">今天没留备注</view>
+      </view>
+    </block>
+  </block>
+
+  <!-- ===== 编辑今日要做的菜 ===== -->
+  <view class="mask" wx:if="{{showEdit}}" bindtap="closeEdit"></view>
+  <!-- 子弹层打开时不渲染这一层，避免两层弹层叠在一起、下层从边缘露出来 -->
+  <view class="popup" wx:if="{{showEdit && !showEditForm && !showPick}}" catchtap="noop">
+    <view class="pp-title">✏️ 编辑今日要做的菜</view>
+    <view class="pp-sub">这里是「一份一行」：同名的菜如果是不同人点的，会分成几行，可以分别替换或删除；改一行只影响那一份订单。</view>
+    <scroll-view class="pp-list" scroll-y="true">
+      <view wx:for="{{editRows}}" wx:key="key" class="pp-item">
+        <view class="pp-row">
+          <image wx:if="{{item.image}}" class="pp-img" src="{{item.image}}" mode="aspectFill" lazy-load="true" />
+          <text wx:else class="pp-emoji">{{item.emoji}}</text>
+          <view class="pp-info">
+            <view class="pp-name">{{item.name}}</view>
+            <view class="pp-qty">{{item.whoText}}</view>
+          </view>
+        </view>
+        <view class="pp-ops">
+          <!-- 同一道菜点了几份就显示几，加减直接同步到那一单 -->
+          <view class="pp-stepper">
+            <view class="pp-step {{item.qty <= 1 ? 'pp-step-off' : ''}}" data-id="{{item.dishId}}" data-oid="{{item.orderId}}" data-delta="-1" bindtap="changeRowQty" hover-class="btn-hover">－</view>
+            <text class="pp-step-num">{{item.qty}} 份</text>
+            <view class="pp-step" data-id="{{item.dishId}}" data-oid="{{item.orderId}}" data-delta="1" bindtap="changeRowQty" hover-class="btn-hover">＋</view>
+          </view>
+          <view class="pp-op" data-id="{{item.dishId}}" data-oid="{{item.orderId}}" bindtap="tapReplace" hover-class="btn-hover">替换</view>
+          <view class="pp-op pp-op-danger" data-id="{{item.dishId}}" data-oid="{{item.orderId}}" bindtap="tapRemove" hover-class="btn-hover">删除</view>
+        </view>
+      </view>
+    </scroll-view>
+    <view class="pp-close" bindtap="closeEdit">关闭</view>
+  </view>
+
+  <!-- 选替换成哪道菜 -->
+  <view class="mask" wx:if="{{showPick}}" bindtap="closePick"></view>
+  <view class="popup" wx:if="{{showPick}}" catchtap="noop">
+    <view class="pp-title">把「{{editDishName}}」换成</view>
+    <input class="pp-input" placeholder="搜菜单里的菜名" value="{{pickKeyword}}" bindinput="onPickKeyword" />
+    <scroll-view class="pp-list pp-list-short" scroll-y="true">
+      <view wx:for="{{pickList}}" wx:key="id" class="pp-row" data-id="{{item.id}}" bindtap="choosePick">
+        <image wx:if="{{item.image}}" class="pp-img" src="{{item.image}}" mode="aspectFill" lazy-load="true" />
+        <text wx:else class="pp-emoji">{{item.emoji}}</text>
+        <view class="pp-info"><view class="pp-name">{{item.name}}</view></view>
+        <text class="pp-choose">选它 ›</text>
+      </view>
+      <view wx:if="{{pickList.length === 0}}" class="pp-empty">菜单里没有匹配的菜，可以在下面自己写一个</view>
+    </scroll-view>
+    <view class="pp-custom">
+      <input class="pp-input" placeholder="或者自己写一道菜名" value="{{customName}}" bindinput="onCustomName" />
+      <view class="pp-custom-btn" bindtap="useCustomDish">用这个</view>
+    </view>
+    <view class="pp-close" bindtap="closePick">取消</view>
+  </view>
+
+  <!-- 填改动原因（可不填）：中间内容可滚，底部按钮固定 -->
+  <view class="mask" wx:if="{{showEditForm}}" bindtap="closeEditForm"></view>
+  <view class="popup" wx:if="{{showEditForm}}" catchtap="noop">
+    <view class="pp-title">{{editOp === 'remove' ? '删除' : '替换'}}「{{editDishName}}」</view>
+    <scroll-view class="pp-body" scroll-y="true">
+      <view class="pp-target" wx:if="{{editTargetText}}">改的是：{{editTargetText}}</view>
+      <view class="pp-sub" wx:if="{{editOp === 'replace'}}">将替换成：{{pickedText}}</view>
+      <view class="pp-sub" wx:else>只删掉你选的那几份，剩下的继续留在订单里；如果那一单一道菜都不剩，该单会标记取消。</view>
+
+      <!-- 这一行有多份时，可以只动其中几份 -->
+      <view class="pp-qty-row" wx:if="{{editQtyMax > 1}}">
+        <text class="pp-qty-label">这次动几份</text>
+        <view class="pp-qty-stepper">
+          <view class="pp-step {{editQty <= 1 ? 'pp-step-off' : ''}}" bindtap="decEditQty" hover-class="btn-hover">－</view>
+          <text class="pp-step-num">{{editQty}} / {{editQtyMax}} 份</text>
+          <view class="pp-step {{editQty >= editQtyMax ? 'pp-step-off' : ''}}" bindtap="incEditQty" hover-class="btn-hover">＋</view>
+        </view>
+      </view>
+
+      <view class="pp-label">改动原因（选填，会显示给点菜的人）</view>
+      <input class="pp-input" placeholder="例如：卖完了 / 今天没时间做" maxlength="60" value="{{editReason}}" bindinput="onReason" />
+      <view class="pp-preview">{{editPreviewText}}</view>
+    </scroll-view>
+    <view class="pp-primary {{submitting ? 'disabled' : ''}}" bindtap="submitEdit" hover-class="btn-hover">{{submitting ? '同步中…' : '确定，同步到成员订单'}}</view>
+    <view class="pp-close" bindtap="closeEditForm">再想想</view>
+  </view>
+</view>

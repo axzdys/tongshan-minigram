@@ -1,0 +1,353 @@
+<view class="page">
+  <view class="stat">{{dishCount}} 道菜 · {{categories.length}} 个分类 · 全家共享，可增删改</view>
+
+  <!-- ===== 价格显示 ===== -->
+  <view class="card">
+    <view class="card-head">
+      <text class="card-title">价格显示</text>
+      <text class="card-sub">一家人看心情，不看钱</text>
+    </view>
+
+    <view class="mode-row">
+      <view class="mode {{settings.priceMode === 'show' ? 'mode-on' : ''}}" data-mode="show" bindtap="onPriceMode">显示价格</view>
+      <view class="mode {{settings.priceMode === 'hide' ? 'mode-on' : ''}}" data-mode="hide" bindtap="onPriceMode">全部隐藏</view>
+      <view class="mode {{settings.priceMode === 'custom' ? 'mode-on' : ''}}" data-mode="custom" bindtap="onPriceMode">自定义文案</view>
+    </view>
+
+    <view wx:if="{{settings.priceMode === 'custom'}}" class="mode-input">
+      <input class="input" placeholder="例如：亲亲 / 洗一次袜子" value="{{settings.priceText}}"
+        bindinput="onGlobalPriceText" bindblur="saveGlobalPriceText" bindconfirm="saveGlobalPriceText" />
+    </view>
+
+    <view class="card-hint">只影响显示，不影响记录。只要有一道菜隐藏价格或写了自定义文案，合计金额也不显示。</view>
+  </view>
+
+  <!-- ===== 分类管理 ===== -->
+  <view class="card">
+    <view class="card-head">
+      <text class="card-title">分类管理</text>
+      <text class="card-action" bindtap="openAddCat">＋ 新增分类</text>
+    </view>
+
+    <view wx:if="{{categories.length === 0}}" class="block-empty">还没有分类，点右上角「新增分类」</view>
+
+    <view wx:for="{{categories}}" wx:key="name" class="cat-row">
+      <view class="cat-main">
+        <text class="cat-name">{{item.name}}</text>
+        <text class="cat-count">{{item.count}} 道</text>
+      </view>
+      <view class="ops">
+        <text class="op" data-name="{{item.name}}" data-dir="-1" bindtap="moveCat">上移</text>
+        <text class="op" data-name="{{item.name}}" data-dir="1" bindtap="moveCat">下移</text>
+        <text class="op" data-name="{{item.name}}" bindtap="openRenameCat">改名</text>
+        <text class="op op-danger" data-name="{{item.name}}" bindtap="deleteCat">删除</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- ===== 菜品管理 ===== -->
+  <view class="card">
+    <view class="card-head">
+      <text class="card-title">菜品</text>
+    </view>
+
+    <!-- 工具条：主操作一行、导入类一行，别再全挤在标题右边 -->
+    <view class="tool-row">
+      <view class="tool-btn tool-btn-main" bindtap="openForm" hover-class="btn-hover">＋ 添加菜品</view>
+      <view class="tool-btn" bindtap="autoFillMissing" hover-class="btn-hover">✨ 补全图 / 菜谱</view>
+    </view>
+    <view class="tool-row">
+      <view class="tool-btn tool-btn-quiet" bindtap="openFileImport" hover-class="btn-hover">📄 文件导入</view>
+      <view class="tool-btn tool-btn-quiet" bindtap="openImport" hover-class="btn-hover">🔗 链接导入</view>
+      <view class="tool-btn tool-btn-quiet" bindtap="restoreSeed" hover-class="btn-hover">♻️ 补回出厂做法</view>
+    </view>
+
+    <view class="card-hint">点「✨ 补全图 / 菜谱」会先弹出三选一：只补图片 / 只补菜谱 / 都补。只想弄某一道菜，用那道菜下面的「🖼 换图」或「📖 补菜谱」。</view>
+
+    <scroll-view class="filters" scroll-x="true">
+      <view wx:for="{{filterCats}}" wx:key="*this"
+        class="filter {{activeCategory === item ? 'filter-on' : ''}}"
+        data-cat="{{item}}" bindtap="onFilter">{{item}}</view>
+    </scroll-view>
+
+    <view wx:if="{{dishes.length === 0}}" class="block-empty">这个分类还没有菜，点「添加菜品」</view>
+
+    <view wx:for="{{dishes}}" wx:key="id" class="dish-row">
+      <view class="dish-line">
+        <image wx:if="{{item.image}}" class="thumb" src="{{item.image}}" mode="aspectFill" lazy-load />
+        <view wx:else class="thumb thumb-emoji">{{item.emoji || '🍽'}}</view>
+
+        <view class="dish-info">
+          <view class="dish-name">
+            {{item.name}}
+            <text wx:if="{{!item.available}}" class="tag-off">已下架</text>
+          </view>
+          <view class="dish-sub">{{item.category}}
+            <text wx:if="{{!item.hidePrice}}" class="sub-price">· ¥{{item.price}}</text>
+            <text wx:if="{{item.hidePrice}}" class="sub-tag">价格隐藏</text>
+            <text wx:if="{{item.priceText}}" class="sub-tag">{{item.priceText}}</text>
+            <text class="sub-tag">{{item.kindLabel}}</text>
+          </view>
+          <view wx:if="{{item.desc}}" class="dish-desc">{{item.desc}}</view>
+        </view>
+
+        <view class="dish-right">
+          <switch checked="{{item.available}}" data-id="{{item.id}}" bindchange="toggleDish" color="#ff6b35" />
+          <text class="switch-tip">{{item.available ? '在售' : '下架'}}</text>
+        </view>
+      </view>
+
+      <!-- 每道菜的操作：4 列网格，换行不挤压，删除单独放右下角 -->
+      <view class="ops-grid">
+        <view class="op2" data-id="{{item.id}}" bindtap="openSwapImages" hover-class="btn-hover">🖼 换图</view>
+        <view class="op2 {{fillingRecipeId === item.id ? 'op-busy' : ''}}" data-id="{{item.id}}" bindtap="fillRecipe" hover-class="btn-hover">📖 {{fillingRecipeId === item.id ? '生成中…' : (item.needRecipe ? '补菜谱' : '换菜谱')}}</view>
+        <view class="op2" data-id="{{item.id}}" bindtap="viewRecipe" hover-class="btn-hover">👀 看做法</view>
+        <view class="op2" data-id="{{item.id}}" bindtap="editDish" hover-class="btn-hover">✏️ 编辑</view>
+        <view class="op2" data-id="{{item.id}}" data-dir="-1" bindtap="moveDish" hover-class="btn-hover">↑ 上移</view>
+        <view class="op2" data-id="{{item.id}}" data-dir="1" bindtap="moveDish" hover-class="btn-hover">↓ 下移</view>
+        <view class="op2 op2-danger" data-id="{{item.id}}" bindtap="deleteDish" hover-class="btn-hover">🗑 删除</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 底部 -->
+  <view class="foot">
+    <view class="add-btn" bindtap="openForm">＋ 添加菜品</view>
+    <view class="reset-btn" bindtap="resetMenu">恢复默认</view>
+  </view>
+
+  <!-- ===== 菜品表单 ===== -->
+  <view class="mask" wx:if="{{showForm}}" bindtap="closeForm"></view>
+  <view class="sheet" wx:if="{{showForm}}">
+    <view class="sheet-head">
+      <text class="sheet-title">{{form.id ? '编辑菜品' : '添加菜品'}}</text>
+      <text class="sheet-close" bindtap="closeForm">×</text>
+    </view>
+
+    <scroll-view class="sheet-body" scroll-y="true">
+      <view class="field">
+        <text class="label">菜品图片</text>
+        <view class="img-row">
+          <image wx:if="{{form.image}}" class="preview" src="{{form.image}}" mode="aspectFill" lazy-load bindtap="chooseImage" />
+          <view wx:else class="preview preview-empty" bindtap="chooseImage">
+            <text class="preview-plus">＋</text>
+            <text class="preview-tip">选图片</text>
+          </view>
+          <view class="img-ops">
+            <view class="link" bindtap="chooseImage">从相册选 / 拍照</view>
+            <view class="link link-highlight" bindtap="swapFormImage">🖼 换一张</view>
+            <view wx:if="{{form.image}}" class="link link-danger" bindtap="clearImage">删除图片</view>
+          </view>
+        </view>
+      </view>
+
+      <view class="field">
+        <text class="label">菜名</text>
+        <view class="name-row">
+          <input class="input input-grow" placeholder="例如：红烧肉" value="{{form.name}}" bindinput="onName" />
+          <view class="auto-btn {{enriching ? 'auto-btn-off' : ''}}" bindtap="autoFillForm">✨ 自动完善</view>
+        </view>
+        <view class="auto-hint">点「自动完善」会先让你选「只补图片 / 只补菜谱 / 都补」；只想补做法也可以直接点下面「📖 只补做法」。已有内容不会被覆盖。</view>
+      </view>
+
+      <view class="field">
+        <view class="label-row">
+          <text class="label">分类</text>
+          <text class="label-link" bindtap="addCatFromForm">＋ 新建分类</text>
+        </view>
+        <picker range="{{catNames}}" value="{{catIndex}}" bindchange="onCat">
+          <view class="picker">{{catNames[catIndex]}}<text class="picker-arrow">▾</text></view>
+        </picker>
+      </view>
+
+      <view class="field">
+        <text class="label">价格（元，可不填）</text>
+        <input class="input" type="digit" placeholder="不关心钱就留空，或填 0" value="{{form.price}}" bindinput="onPrice" />
+      </view>
+
+      <view class="field">
+        <view class="switch-row">
+          <view class="switch-text">
+            <text class="label-inline">单独隐藏这道菜的价格</text>
+            <text class="sub-hint">开了就完全不显示，合计也不显示</text>
+          </view>
+          <switch checked="{{form.hidePrice}}" bindchange="onHidePrice" color="#ff6b35" />
+        </view>
+      </view>
+
+      <view class="field">
+        <text class="label">价格位置换成（留空跟随全局）</text>
+        <input class="input" placeholder="例如：亲亲 / 洗一次袜子" value="{{form.priceText}}" bindinput="onDishPriceText" />
+      </view>
+
+      <view class="field">
+        <text class="label">描述（可不填）</text>
+        <input class="input" placeholder="例如：肥而不腻" value="{{form.desc}}" bindinput="onDesc" />
+      </view>
+
+      <view class="field">
+        <view class="label-row">
+          <text class="label">菜谱内容 / 做法</text>
+          <text class="label-link" bindtap="fillFormRecipe" hover-class="btn-hover">📖 只补做法</text>
+        </view>
+        <textarea class="textarea textarea-recipe" auto-height
+          placeholder="【食材】&#10;番茄 2个、鸡蛋 3个&#10;&#10;【做法】&#10;1. 第一步…&#10;2. 第二步…"
+          value="{{form.recipeIntro}}" bindinput="onRecipeIntro" maxlength="3000"></textarea>
+        <view class="field-hint">写在这里的内容会直接显示在点餐页的「📖 菜谱」里，随时可改、可清空。留空且下面不填链接 = 未填做法。</view>
+      </view>
+      <view class="field">
+        <text class="label">外部菜谱链接（选填）</text>
+        <input class="input" placeholder="粘贴下厨房/豆果等具体菜谱网址" value="{{form.recipeUrl}}" bindinput="onRecipeUrl" />
+        <view class="field-hint">只写内容、不填链接 → 内置做法；只要填了链接 → 外部做法。一道菜只会有一种类型。</view>
+      </view>
+    </scroll-view>
+
+    <view class="save-btn" bindtap="saveDish">保存</view>
+  </view>
+
+  <!-- ===== 换一张：候选图面板（层级最高，可叠在菜品表单上） ===== -->
+  <view class="mask mask-top" wx:if="{{showImages}}" bindtap="closeImages"></view>
+  <view class="sheet sheet-top" wx:if="{{showImages}}">
+    <view class="sheet-head">
+      <text class="sheet-title">给「{{imagePanel.name}}」挑张图</text>
+      <text class="sheet-close" bindtap="closeImages">×</text>
+    </view>
+    <scroll-view class="sheet-body" scroll-y="true">
+      <view class="pick-tip">只显示与「{{imagePanel.name}}」相关的图，点一张就能换上；都不满意就「换一批」，看过的图不会再出现。都不合适可以直接手动传图。</view>
+      <view wx:if="{{imagePanel.loading}}" class="pick-empty">正在找图…</view>
+      <view wx:elif="{{imagePanel.images.length === 0}}" class="pick-empty">没找到和「{{imagePanel.name}}」相关的图，可以手动传图</view>
+      <view wx:else class="pick-grid">
+        <view wx:for="{{imagePanel.images}}" wx:key="*this" class="pick-cell" data-src="{{item}}" bindtap="pickCandidate" hover-class="btn-hover">
+          <image class="pick-img" src="{{item}}" mode="aspectFill" lazy-load="true" />
+          <view wx:if="{{imagePanel.titles[index]}}" class="pick-cap">{{imagePanel.titles[index]}}</view>
+        </view>
+      </view>
+    </scroll-view>
+    <view class="pick-actions">
+      <view class="pick-btn pick-btn-ghost" bindtap="nextImageBatch">🔄 换一批</view>
+      <view class="pick-btn" bindtap="closeImages">关闭</view>
+    </view>
+  </view>
+
+  <!-- ===== 文件批量导入菜品 + 菜谱 ===== -->
+  <view class="mask" wx:if="{{showFileImport}}" bindtap="closeFileImport"></view>
+  <view class="sheet" wx:if="{{showFileImport}}">
+    <view class="sheet-head">
+      <text class="sheet-title">📄 文件导入菜品 + 菜谱</text>
+      <text class="sheet-close" bindtap="closeFileImport">×</text>
+    </view>
+    <scroll-view class="sheet-body" scroll-y="true">
+      <view class="imp-tip">一次导入多道菜。支持 CSV / TSV 表格（推荐）、JSON、TXT 分段。表头写「菜名、分类、菜谱内容」即可，做法直接写进「菜谱内容」列，导入后都能改能删。</view>
+      <view class="imp-actions">
+        <view class="imp-small" bindtap="chooseImportFile">📎 选文件</view>
+        <view class="imp-small" data-kind="csv" bindtap="copyImportTemplate">CSV 模板</view>
+        <view class="imp-small" data-kind="txt" bindtap="copyImportTemplate">TXT 模板</view>
+        <view class="imp-small" data-kind="json" bindtap="copyImportTemplate">JSON 模板</view>
+      </view>
+      <view class="field">
+        <text class="label">文件内容（也可以直接粘贴）</text>
+        <textarea class="textarea imp-textarea" auto-height
+          placeholder="菜名,分类,价格,菜谱内容&#10;红烧肉,家常菜,28,【食材】…"
+          value="{{fileImport.text}}" bindinput="onImportText" maxlength="-1"></textarea>
+      </view>
+      <view class="imp-parse" bindtap="parseImport">解析预览</view>
+
+      <block wx:if="{{fileImport.count > 0}}">
+        <view class="imp-result">识别为 {{fileImport.format}} · 共 {{fileImport.count}} 道菜</view>
+        <view wx:for="{{fileImport.items}}" wx:key="name" class="imp-item">
+          <text class="imp-item-name">{{item.name}}</text>
+          <text class="imp-item-tag">{{item.category || '默认分类'}}</text>
+          <text wx:if="{{item.recipeIntro}}" class="imp-item-tag imp-item-ok">有做法</text>
+          <text wx:else class="imp-item-tag">无做法</text>
+        </view>
+        <view class="field">
+          <text class="label">同名菜品怎么办</text>
+          <view class="imp-modes">
+            <view class="imp-mode {{fileImport.mode === 'update' ? 'imp-mode-on' : ''}}" data-mode="update" bindtap="setImportMode">补充 / 覆盖</view>
+            <view class="imp-mode {{fileImport.mode === 'skip' ? 'imp-mode-on' : ''}}" data-mode="skip" bindtap="setImportMode">跳过不动</view>
+          </view>
+          <view class="field-hint">「补充 / 覆盖」只更新文件里写了的字段，没写的字段保持原样；「跳过不动」保留现有菜品完全不改。</view>
+        </view>
+      </block>
+
+      <view wx:for="{{fileImport.errors}}" wx:key="*this" class="imp-err">{{item}}</view>
+    </scroll-view>
+    <view class="save-btn" bindtap="confirmImport">确认导入{{fileImport.count ? '（' + fileImport.count + ' 道）' : ''}}</view>
+  </view>
+
+  <!-- ===== 从菜谱网站导入 ===== -->
+  <view class="mask" wx:if="{{showImport}}" bindtap="closeImport"></view>
+  <view class="sheet" wx:if="{{showImport}}">
+    <view class="sheet-head">
+      <text class="sheet-title">从菜谱网站导入</text>
+      <text class="sheet-close" bindtap="closeImport">×</text>
+    </view>
+    <view class="field">
+      <text class="label">菜谱网页链接</text>
+      <input class="input" placeholder="在菜谱 App/网页里点「分享 → 复制链接」，粘贴到这里" value="{{importUrl}}" bindinput="onImportUrl" />
+    </view>
+    <view class="import-hint">从菜谱网页导入会填「外部菜谱链接」和简介，属于外部做法。想让做法直接显示在小程序里，请点「编辑」，把食材和步骤写进「菜谱内容」。</view>
+    <view class="save-btn" bindtap="doImport">{{importing ? '抓取中…' : '抓取并预填'}}</view>
+  </view>
+
+  <!-- ===== 做法弹层：与点餐页共用 recipeKit.buildView ===== -->
+  <view class="mask" wx:if="{{showRecipe}}" bindtap="closeRecipe"></view>
+  <view class="recipe-popup" wx:if="{{showRecipe}}">
+    <view class="rp2-title">📖 {{recipeView.name}}</view>
+    <!-- 做法可能很长：中间内容单独滚动，底部「关闭」固定 -->
+    <scroll-view class="rp2-body" scroll-y="true">
+      <view class="rp2-kind rp2-kind-{{recipeView.kind}}">{{recipeView.kindLabel}}</view>
+
+      <view wx:for="{{recipeView.lines}}" wx:key="id" class="rp2-line rp2-line-{{item.type}}">
+        <text wx:if="{{item.type === 'step'}}" class="rp2-step-num">{{item.no}}</text>
+        <text class="rp2-line-text">{{item.text}}</text>
+      </view>
+
+      <block wx:if="{{recipeView.showLink}}">
+        <view class="rp2-link">{{recipeView.url}}</view>
+        <view class="rp2-copy" bindtap="copyRecipeLink">复制链接，去浏览器打开</view>
+      </block>
+
+      <view wx:if="{{recipeView.isFallback}}" class="rp2-tip">这道菜还没写做法，点「编辑」在「菜谱内容」里填食材和步骤即可。</view>
+      <view wx:else class="rp2-tip">内容可在「编辑」里随时修改</view>
+    </scroll-view>
+
+    <view class="rp2-close" bindtap="closeRecipe">关闭</view>
+  </view>
+
+  <!-- ===== 分类表单（层级更高，可叠在菜品表单上） ===== -->
+  <view class="mask mask-top" wx:if="{{showCatForm}}" bindtap="closeCatForm"></view>
+  <view class="sheet sheet-top" wx:if="{{showCatForm}}">
+    <view class="sheet-head">
+      <text class="sheet-title">{{catForm.mode === 'rename' ? '重命名分类' : '新增分类'}}</text>
+      <text class="sheet-close" bindtap="closeCatForm">×</text>
+    </view>
+    <view class="field">
+      <text class="label">分类名称</text>
+      <input class="input" placeholder="例如：早餐 / 妈妈的拿手菜" value="{{catForm.name}}" bindinput="onCatName" focus="true" />
+    </view>
+    <view class="cat-hint">不超过 8 个字，不能重名。改名字时，该分类下的菜会一起跟着改。</view>
+    <view class="save-btn" bindtap="saveCat">保存</view>
+  </view>
+
+  <!-- ===== 补全方式三选一（页面内弹层，层级最高，可叠在表单上） ===== -->
+  <view class="mask mask-fill" wx:if="{{fillPicker.show}}" bindtap="closeFillPicker"></view>
+  <view class="fill-popup" wx:if="{{fillPicker.show}}">
+    <view class="fp-head">
+      <text class="fp-title">选一种补全方式</text>
+      <text class="fp-close" bindtap="closeFillPicker">×</text>
+    </view>
+    <view class="fp-sub">{{fillPicker.scope === 'batch' ? '批量补全菜单里还缺的内容' : '给「' + fillPicker.name + '」补全'}}</view>
+    <view wx:if="{{fillPicker.scope === 'batch'}}" class="fp-stat">还缺图片 {{fillPicker.needImage}} 道 · 还缺做法 {{fillPicker.needRecipe}} 道</view>
+    <view wx:for="{{fillPicker.opts}}" wx:key="mode" class="fp-opt" data-mode="{{item.mode}}" bindtap="onFillPick" hover-class="btn-hover">
+      <view class="fp-opt-icon">{{item.icon}}</view>
+      <view class="fp-opt-txt">
+        <view class="fp-opt-t">{{item.title}}</view>
+        <view class="fp-opt-d">{{item.desc}}</view>
+      </view>
+      <view class="fp-arrow">›</view>
+    </view>
+    <view class="fp-tip">只补缺的内容，已经写好的做法、挑好的图不会被覆盖。</view>
+    <view class="fp-cancel" bindtap="closeFillPicker">取消</view>
+  </view>
+</view>

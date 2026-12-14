@@ -1,0 +1,134 @@
+<view class="page">
+  <!-- 云开发没就绪：给可执行的引导，而不是白屏 -->
+  <view wx:if="{{error}}" class="guide">
+    <view class="guide-title">云端还没通</view>
+    <view class="guide-msg">{{error}}</view>
+    <view class="guide-steps">
+      <view class="step-line">1. 开发者工具左上角「云开发」→ 开通并创建环境（免费）</view>
+      <view class="step-line">2. 左侧目录右键 cloudfunctions/api → 上传并部署（云端安装依赖）</view>
+      <view class="step-line">3. 回到这一页下拉刷新</view>
+    </view>
+    <view class="guide-btn" bindtap="refresh">重新连接</view>
+  </view>
+
+  <block wx:else>
+    <!-- 收到的戳 -->
+    <view wx:for="{{pokes}}" wx:key="id" class="poke-card">
+      <view class="poke-main">
+        <text class="poke-from">{{item.fromNick}}</text>
+        <text class="poke-text">戳了你：{{item.text}}</text>
+      </view>
+      <view class="poke-ok" bindtap="readPokes">知道了</view>
+    </view>
+
+    <!-- 今日厨师 -->
+    <view class="card chef-card">
+      <view class="chef-head">
+        <text class="chef-emoji">{{chef ? '👨‍🍳' : '🍳'}}</text>
+        <view class="chef-info">
+          <view class="chef-name">{{chef ? ('今天 ' + chef.nick + ' 下厨') : '今天还没人下厨'}}</view>
+          <view class="chef-sub">{{chef ? (chef.isMe ? '辛苦啦，家里人点单会来找你' : '想吃什么，戳 TA 一下') : '谁有空，点一下「今天我下厨」'}}</view>
+        </view>
+      </view>
+
+      <!-- 我是厨师：处理别人的抢厨申请 -->
+      <block wx:if="{{chef && chef.isMe && chefRequests.length > 0}}">
+        <view class="req-title">有人想接管下厨</view>
+        <view wx:for="{{chefRequests}}" wx:key="openid" class="req-item">
+          <text class="req-nick">{{item.nick}}</text>
+          <view class="req-actions">
+            <view class="req-btn req-approve" data-openid="{{item.openid}}" data-nick="{{item.nick}}" bindtap="approveRequest" hover-class="btn-hover">同意让出</view>
+            <view class="req-btn req-reject" data-openid="{{item.openid}}" bindtap="rejectRequest" hover-class="btn-hover">拒绝</view>
+          </view>
+        </view>
+      </block>
+
+      <view wx:if="{{!chef && me.roleType !== 'guest'}}" class="chef-btn" bindtap="claimChef">今天我下厨</view>
+      <block wx:elif="{{chef.isMe}}">
+        <view class="chef-btn chef-btn-ghost" bindtap="cancelChef">取消我下厨</view>
+      </block>
+      <block wx:else>
+        <view wx:if="{{meRequested}}" class="chef-btn chef-btn-ghost">已申请接管，等 TA 同意</view>
+        <view wx:elif="{{canRequestChef && me.roleType !== 'guest'}}" class="chef-btn chef-btn-rob" bindtap="requestChef">抢厨（申请接管）</view>
+      </block>
+    </view>
+
+    <!-- 家庭管理：家庭名 / 邀请码；离开、解散折叠在三角里 -->
+    <view class="card fm-card">
+      <view class="card-head">
+        <text class="card-title">家庭管理</text>
+        <text wx:if="{{isOwner}}" class="fm-owner">你是家庭主</text>
+      </view>
+
+      <view wx:if="{{familyName}}" class="fm-row">
+        <text class="fm-label">家庭</text>
+        <text class="fm-val">{{familyName}}</text>
+      </view>
+      <view wx:if="{{familyCode}}" class="fm-row" bindtap="copyInviteCode" hover-class="btn-hover">
+        <text class="fm-label">邀请码</text>
+        <text class="fm-code">{{familyCode}}</text>
+        <text class="fm-copy">复制</text>
+      </view>
+      <view wx:else class="fm-row">
+        <text class="fm-label">邀请码</text>
+        <text class="fm-val fm-val-quiet">访客不显示</text>
+      </view>
+
+      <!-- 离开 / 解散：默认收起，点三角才展开 -->
+      <view class="fm-toggle" bindtap="toggleDanger" hover-class="btn-hover">
+        <text class="fm-toggle-text">离开家庭 / 解散家庭</text>
+        <text class="fm-tri {{showDanger ? 'fm-tri-open' : ''}}">▶</text>
+      </view>
+      <view wx:if="{{showDanger}}" class="fm-danger">
+        <view class="fm-actions">
+          <view class="fm-btn" bindtap="leaveFamily" hover-class="btn-hover">离开家庭</view>
+          <view wx:if="{{isOwner}}" class="fm-btn fm-btn-danger" bindtap="dissolveFamily" hover-class="btn-hover">解散家庭</view>
+        </view>
+        <view class="fm-hint">离开后看不到这个家庭的菜单和点单；你是家庭主的话，可以先指定下一任。解散会清空菜单、订单和成员，无法恢复。</view>
+      </view>
+    </view>
+
+    <!-- 家人列表 -->
+    <view class="card">
+      <view class="card-head">
+        <text class="card-title">家人（{{members.length}}）</text>
+        <text class="card-sub">点「戳一戳」叫 TA</text>
+      </view>
+
+      <view wx:if="{{members.length === 0}}" class="block-empty">还没有人填身份，去「设置 → 我是谁」填一下</view>
+
+      <view wx:for="{{members}}" wx:key="openid" class="member">
+        <image wx:if="{{item.avatarType === 'img'}}" class="avatar avatar-img" src="{{item.avatarValue}}" mode="aspectFill" lazy-load />
+        <view wx:elif="{{item.avatarType === 'emoji'}}" class="avatar avatar-emoji">{{item.avatarValue}}</view>
+        <view wx:else class="avatar">{{item.initial}}</view>
+        <view class="member-info">
+          <view class="member-name">{{item.nick}}<text wx:if="{{item.isMe}}" class="me-tag">我</text></view>
+          <view class="member-role">{{item.role || '家人'}}</view>
+        </view>
+        <view wx:if="{{!item.isMe}}" class="poke-btn" data-openid="{{item.openid}}" data-nick="{{item.nick}}" bindtap="pokeMember" hover-class="btn-hover">戳一戳</view>
+        <view wx:else class="poke-btn poke-btn-off">自己</view>
+      </view>
+    </view>
+
+    <view class="tip">身份与角色在「设置 → 我是谁」里修改。「今天谁下厨」每天 0 点自动重置。</view>
+  </block>
+
+  <!-- 指定下一任家庭主 -->
+  <view class="mask" wx:if="{{showTransfer}}" bindtap="closeTransfer"></view>
+  <view class="transfer-popup" wx:if="{{showTransfer}}">
+    <view class="tp-title">选择下一任家庭主</view>
+    <view class="tp-sub">选好后还要再确认一次；点「否」可以重新选人。</view>
+    <scroll-view class="tp-list" scroll-y="true">
+      <view wx:for="{{transferList}}" wx:key="openid"
+            class="tp-item {{transferSelected === item.openid ? 'on' : ''}}"
+            data-id="{{item.openid}}" bindtap="chooseSuccessor" hover-class="btn-hover">
+        <text class="tp-nick">{{item.nick}}</text>
+        <text wx:if="{{item.role}}" class="tp-role">{{item.role}}</text>
+        <text class="tp-check">{{transferSelected === item.openid ? '✓ 已选' : '选择'}}</text>
+      </view>
+      <view wx:if="{{transferList.length === 0}}" class="tp-empty">家里还没有其他成员</view>
+    </scroll-view>
+    <view class="tp-primary" bindtap="confirmSuccessor" hover-class="btn-hover">确定，选择此成员</view>
+    <view class="tp-cancel" bindtap="closeTransfer">取消</view>
+  </view>
+</view>

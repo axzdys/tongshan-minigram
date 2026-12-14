@@ -1,0 +1,14 @@
+# 依赖（可由 npm install 重建；完整副本另有 tar 快照兜底）
+node_modules/
+server/node_modules/
+cloudfunctions/api/node_modules/
+
+# 系统/工具
+.DS_Store
+Thumbs.db
+*.log
+
+# 注意：master 基线上 server/data.json 与 server/uploads/ 是被跟踪的（用户数据，恢复时不能丢）
+# 但公开仓库分支（code-only）不推这两项，避免隐私外泄；数据由本地 tar 快照保护
+server/data.json
+server/uploads/

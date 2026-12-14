@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>今天吃什么 · 家庭点餐</title>
+<style>
+  :root{
+    --green:#07c160; --green-d:#06ad56; --orange:#ff8f1f; --red:#fa5151;
+    --bg:#f5f6f8; --card:#ffffff; --text:#1a1a1a; --sub:#8a8a8a; --line:#eee;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{margin:0; font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:var(--bg); color:var(--text);}
+  .phone{max-width:430px; margin:0 auto; min-height:100vh; background:var(--bg);
+    display:flex; flex-direction:column; position:relative; padding-bottom:74px;}
+  header{background:var(--green); color:#fff; padding:14px 16px; font-size:18px; font-weight:700;
+    display:flex; align-items:center; gap:8px; position:sticky; top:0; z-index:5;}
+  header .sub{font-size:12px; font-weight:400; opacity:.85;}
+  .tabs{display:flex; gap:8px; padding:10px 12px; overflow-x:auto; background:#fff;
+    border-bottom:1px solid var(--line); position:sticky; top:50px; z-index:4;}
+  .tab{flex:0 0 auto; padding:6px 14px; border-radius:16px; font-size:13px; background:#f0f1f3; color:#555;}
+  .tab.on{background:var(--green); color:#fff;}
+  .list{padding:10px 12px; flex:1;}
+  .dish{display:flex; align-items:center; gap:12px; background:var(--card); border-radius:14px;
+    padding:12px; margin-bottom:10px; box-shadow:0 1px 4px rgba(0,0,0,.04);}
+  .dish .emoji{width:52px; height:52px; border-radius:12px; background:#f3f4f6; display:flex;
+    align-items:center; justify-content:center; font-size:30px; flex:0 0 auto;}
+  .dish .info{flex:1; min-width:0;}
+  .dish .name{font-size:15px; font-weight:600;}
+  .dish .desc{font-size:12px; color:var(--sub); margin-top:2px;}
+  .dish .price{color:var(--red); font-weight:700; font-size:15px; margin-top:4px;}
+  .dish .price small{font-size:11px; font-weight:400;}
+  .stepper{display:flex; align-items:center; gap:8px;}
+  .btn-round{width:26px; height:26px; border-radius:50%; border:none; font-size:18px; line-height:1;
+    display:flex; align-items:center; justify-content:center; cursor:pointer;}
+  .btn-plus{background:var(--green); color:#fff;}
+  .btn-minus{background:#f0f1f3; color:#333;}
+  .qty{font-size:14px; min-width:16px; text-align:center;}
+  .cartbar{position:fixed; bottom:0; left:50%; transform:translateX(-50%); width:100%; max-width:430px;
+    background:#fff; border-top:1px solid var(--line); display:flex; align-items:center; padding:10px 14px;
+    box-shadow:0 -2px 8px rgba(0,0,0,.05); z-index:8;}
+  .cartbar .badge{position:relative; font-size:26px; margin-right:10px;}
+  .cartbar .badge .num{position:absolute; top:-6px; right:-10px; background:var(--red); color:#fff;
+    font-size:11px; min-width:18px; height:18px; border-radius:9px; display:flex; align-items:center; justify-content:center; padding:0 4px;}
+  .cartbar .total{flex:1; font-size:15px;}
+  .cartbar .total b{color:var(--red); font-size:18px;}
+  .cartbar .go{background:var(--red); color:#fff; border:none; padding:10px 22px; border-radius:22px;
+    font-size:15px; font-weight:600; cursor:pointer;}
+  .mask{position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:9; display:none;}
+  .sheet{position:fixed; left:50%; bottom:0; transform:translateX(-50%); width:100%; max-width:430px;
+    background:#fff; border-radius:18px 18px 0 0; z-index:10; padding:16px; max-height:80vh; overflow:auto; display:none;}
+  .sheet h3{margin:0 0 12px; font-size:16px; display:flex; justify-content:space-between; align-items:center;}
+  .sheet .close{font-size:20px; color:var(--sub); cursor:pointer; line-height:1;}
+  .ci{display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--line);}
+  .ci .emoji{font-size:24px;}
+  .ci .nm{flex:1; font-size:14px;}
+  .ci .pr{color:var(--red); font-size:14px; width:54px; text-align:right;}
+  .ci .stepper{width:90px; justify-content:flex-end;}
+  .field{margin:12px 0;}
+  .field label{font-size:13px; color:var(--sub); display:block; margin-bottom:6px;}
+  .field input{width:100%; border:1px solid var(--line); border-radius:10px; padding:10px; font-size:14px;}
+  .who{display:flex; gap:8px; flex-wrap:wrap;}
+  .who span{padding:6px 14px; border-radius:16px; background:#f0f1f3; font-size:13px; cursor:pointer;}
+  .who span.on{background:var(--green); color:#fff;}
+  .submit{width:100%; background:var(--red); color:#fff; border:none; padding:13px; border-radius:24px;
+    font-size:16px; font-weight:600; margin-top:8px; cursor:pointer;}
+  .orders{padding:12px;}
+  .ord{background:#fff; border-radius:14px; padding:12px; margin-bottom:10px; box-shadow:0 1px 4px rgba(0,0,0,.04);}
+  .ord .top{display:flex; justify-content:space-between; font-size:13px; color:var(--sub);}
+  .ord .who2{color:var(--green-d); font-weight:600;}
+  .ord .items{margin:6px 0; font-size:14px;}
+  .ord .note{font-size:12px; color:var(--sub);}
+  .empty{text-align:center; color:var(--sub); padding:40px 0; font-size:14px;}
+  .pages{display:flex; gap:0; border-top:1px solid var(--line); background:#fff; position:fixed; bottom:0;
+    left:50%; transform:translateX(-50%); width:100%; max-width:430px; z-index:7;}
+  .pages.hide{display:none;}
+  .pg{flex:1; text-align:center; padding:10px 0; font-size:13px; color:#888; cursor:pointer;}
+  .pg.on{color:var(--green); font-weight:600;}
+  .pg .ic{font-size:20px; display:block;}
+  .hidden{display:none !important;}
+  .toast{position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,.8);
+    color:#fff; padding:10px 18px; border-radius:8px; font-size:14px; z-index:20; display:none;}
+</style>
+</head>
+<body>
+<div class="phone" id="app">
+  <header>🍽️ 今天吃什么 <span class="sub">家庭点餐 · 演示</span></header>
+
+  <div class="tabs" id="tabs"></div>
+
+  <!-- 点餐页 -->
+  <div class="list" id="menuPage"></div>
+
+  <!-- 我的订单页 -->
+  <div class="orders hidden" id="orderPage"></div>
+
+  <div class="cartbar" id="cartbar">
+    <div class="badge">🛒<span class="num" id="badgeNum">0</span></div>
+    <div class="total">合计 <b id="total">¥0</b></div>
+    <button class="go" id="goBtn">去结算</button>
+  </div>
+
+  <div class="pages" id="pages">
+    <div class="pg on" data-p="menu"><span class="ic">🍴</span>点餐</div>
+    <div class="pg" data-p="orders"><span class="ic">📋</span>我的点单</div>
+  </div>
+</div>
+
+<div class="mask" id="mask"></div>
+<div class="sheet" id="sheet">
+  <h3>我的点单 <span class="close" id="closeSheet">×</span></h3>
+  <div id="sheetItems"></div>
+  <div class="field">
+    <label>备注（如：少放辣 / 不要葱）</label>
+    <input id="note" placeholder="选填" />
+  </div>
+  <div class="field">
+    <label>谁点的</label>
+    <div class="who" id="who">
+      <span class="on" data-w="爸爸">爸爸</span>
+      <span data-w="妈妈">妈妈</span>
+      <span data-w="孩子">孩子</span>
+      <span data-w="爷爷">爷爷</span>
+      <span data-w="奶奶">奶奶</span>
+    </div>
+  </div>
+  <button class="submit" id="submitBtn">提交订单</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const MENU = [
+  {id:'d1',name:'番茄炒蛋',category:'家常菜',price:12,desc:'酸甜下饭',emoji:'🍅'},
+  {id:'d2',name:'青椒土豆丝',category:'家常菜',price:10,desc:'快手下饭',emoji:'🥔'},
+  {id:'d3',name:'红烧肉',category:'家常菜',price:28,desc:'肥而不腻',emoji:'🥩'},
+  {id:'d4',name:'莴笋炒肉',category:'家常菜',price:16,desc:'清脆爽口',emoji:'🥬'},
+  {id:'d5',name:'西红柿鸡蛋汤',category:'汤',price:8,desc:'暖胃开胃',emoji:'🍲'},
+  {id:'d6',name:'紫菜蛋花汤',category:'汤',price:6,desc:'清淡鲜香',emoji:'🥣'},
+  {id:'d7',name:'米饭',category:'主食',price:2,desc:'一碗',emoji:'🍚'},
+  {id:'d8',name:'葱油拌面',category:'主食',price:9,desc:'葱香浓郁',emoji:'🍜'},
+  {id:'d9',name:'凉拌黄瓜',category:'凉菜',price:7,desc:'爽口解腻',emoji:'🥒'},
+  {id:'d10',name:'皮蛋豆腐',category:'凉菜',price:11,desc:'清凉一夏',emoji:'🥗'}
+];
+const CATS = ['家常菜','汤','主食','凉菜'];
+const LS_CART='home_cart', LS_ORDERS='home_orders';
+
+let cart = JSON.parse(localStorage.getItem(LS_CART)||'{}');
+let orders = JSON.parse(localStorage.getItem(LS_ORDERS)||'[]');
+let curCat = CATS[0];
+let who = '爸爸';
+
+const $=s=>document.querySelector(s);
+function save(){localStorage.setItem(LS_CART,JSON.stringify(cart));localStorage.setItem(LS_ORDERS,JSON.stringify(orders));}
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',1200);}
+
+function renderTabs(){
+  $('#tabs').innerHTML = CATS.map(c=>`<div class="tab ${c===curCat?'on':''}" data-c="${c}">${c}</div>`).join('');
+  $('#tabs').querySelectorAll('.tab').forEach(t=>t.onclick=()=>{curCat=t.dataset.c;renderTabs();renderMenu();});
+}
+function renderMenu(){
+  const list = MENU.filter(d=>d.category===curCat);
+  $('#menuPage').innerHTML = list.map(d=>{
+    const q = cart[d.id]||0;
+    return `<div class="dish">
+      <div class="emoji">${d.emoji}</div>
+      <div class="info"><div class="name">${d.name}</div><div class="desc">${d.desc}</div>
+        <div class="price"><small>¥</small>${d.price}</div></div>
+      <div class="stepper">
+        ${q>0?`<button class="btn-round btn-minus" data-minus="${d.id}">−</button><span class="qty">${q}</span>`:''}
+        <button class="btn-round btn-plus" data-plus="${d.id}">＋</button>
+      </div></div>`;
+  }).join('');
+  $('#menuPage').querySelectorAll('[data-plus]').forEach(b=>b.onclick=()=>add(b.dataset.plus));
+  $('#menuPage').querySelectorAll('[data-minus]').forEach(b=>b.onclick=()=>sub(b.dataset.minus));
+  updateBar();
+}
+function add(id){cart[id]=(cart[id]||0)+1;save();renderMenu();}
+function sub(id){cart[id]=(cart[id]||0)-1;if(cart[id]<=0)delete cart[id];save();renderMenu();}
+function updateBar(){
+  const ids=Object.keys(cart);let n=0,s=0;
+  ids.forEach(id=>{const d=MENU.find(x=>x.id===id);n+=cart[id];s+=d.price*cart[id];});
+  $('#badgeNum').textContent=n;$('#total').textContent='¥'+s;
+  $('#badgeNum').style.display=n>0?'flex':'none';
+  $('#goBtn').style.opacity=n>0?1:.5;
+}
+function openSheet(){
+  const ids=Object.keys(cart);
+  if(!ids.length){toast('还没选菜哦');return;}
+  let s=0;
+  $('#sheetItems').innerHTML=ids.map(id=>{
+    const d=MENU.find(x=>x.id===id);const sub=d.price*cart[id];s+=sub;
+    return `<div class="ci"><div class="emoji">${d.emoji}</div><div class="nm">${d.name}</div>
+      <div class="pr">¥${sub}</div>
+      <div class="stepper">
+        <button class="btn-round btn-minus" data-minus="${id}">−</button>
+        <span class="qty">${cart[id]}</span>
+        <button class="btn-round btn-plus" data-plus="${id}">＋</button></div></div>`;
+  }).join('');
+  $('#sheetItems').querySelectorAll('[data-plus]').forEach(b=>b.onclick=()=>{add(b.dataset.plus);openSheet();});
+  $('#sheetItems').querySelectorAll('[data-minus]').forEach(b=>b.onclick=()=>{sub(b.dataset.minus);openSheet();});
+  $('#mask').style.display='block';$('#sheet').style.display='block';
+}
+function closeSheet(){$('#mask').style.display='none';$('#sheet').style.display='none';}
+function submit(){
+  const ids=Object.keys(cart);if(!ids.length)return;
+  const items=ids.map(id=>{const d=MENU.find(x=>x.id===id);return{name:d.name,price:d.price,qty:cart[id],sum:d.price*cart[id]};});
+  const total=items.reduce((a,b)=>a+b.sum,0);
+  orders.unshift({id:'NO'+Date.now(),who,note:$('#note').value,items,total,time:new Date().toLocaleString('zh-CN')});
+  cart={};save();closeSheet();renderMenu();renderOrders();toast('下单成功！已通知做饭的人 🔔');
+  // 切到我的点单
+  switchPage('orders');
+}
+function renderOrders(){
+  if(!orders.length){$('#orderPage').innerHTML='<div class="empty">还没有点单记录～</div>';return;}
+  $('#orderPage').innerHTML=orders.map(o=>{
+    const its=o.items.map(i=>`${i.name}×${i.qty}`).join('、');
+    return `<div class="ord"><div class="top"><span class="who2">${o.who} 点的</span><span>${o.time}</span></div>
+      <div class="items">${its}</div>
+      <div class="note">${o.note?('备注：'+o.note):'无备注'} · 合计 <b style="color:#fa5151">¥${o.total}</b></div></div>`;
+  }).join('');
+}
+function switchPage(p){
+  const isMenu=p==='menu';
+  $('#menuPage').classList.toggle('hidden',!isMenu);
+  $('#orderPage').classList.toggle('hidden',isMenu);
+  $('#cartbar').classList.toggle('hidden',!isMenu);
+  $('#pages').querySelectorAll('.pg').forEach(x=>x.classList.toggle('on',x.dataset.p===p));
+  if(!isMenu)renderOrders();
+}
+
+$('#goBtn').onclick=openSheet;
+$('#closeSheet').onclick=closeSheet;
+$('#mask').onclick=closeSheet;
+$('#submitBtn').onclick=submit;
+$('#who').querySelectorAll('span').forEach(s=>s.onclick=()=>{who=s.dataset.w;$('#who').querySelectorAll('span').forEach(x=>x.classList.remove('on'));s.classList.add('on');});
+$('#pages').querySelectorAll('.pg').forEach(p=>p.onclick=()=>switchPage(p.dataset.p));
+
+renderTabs();renderMenu();renderOrders();
+</script>
+</body>
+</html>

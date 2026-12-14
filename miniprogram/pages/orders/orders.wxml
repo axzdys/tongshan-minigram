@@ -1,0 +1,190 @@
+<!-- 订单卡模板：未完成的展示一行一个菜 + 四点进度；已完成默认折叠只露图片 -->
+<template name="orderCard">
+  <view class="order-card {{item.isCancelled ? 'order-card-cancelled' : ''}}">
+    <view class="oc-head">
+      <view class="oc-who-wrap">
+        <text class="oc-who">{{item.whoText}}</text>
+        <text wx:if="{{item.isMine}}" class="mine-tag">我点的</text>
+        <text class="oc-time">{{item.timeText}}<text wx:if="{{item.editedText}}" class="oc-edited"> · {{item.editedText}}</text></text>
+      </view>
+      <text class="oc-status {{item.statusClass}}">{{item.statusText}}</text>
+    </view>
+
+    <!-- 已完成/已取消：默认折叠，只展示菜品图片，点击展开 -->
+    <block wx:if="{{item.collapsed && !item.open}}">
+      <view class="oc-mini" data-id="{{item.id}}" bindtap="toggleOpen">
+        <view class="oc-mini-imgs">
+          <block wx:for="{{item.dishes}}" wx:for-item="d" wx:key="name">
+            <image wx:if="{{d.image}}" class="oc-mini-img" src="{{d.image}}" mode="aspectFill" lazy-load="true" />
+            <text wx:else class="oc-mini-emoji">{{d.emoji}}</text>
+          </block>
+        </view>
+        <text wx:if="{{item.hasChanges}}" class="oc-mini-warn">菜品有调整</text>
+        <text class="oc-mini-hint">展开 ▾</text>
+      </view>
+    </block>
+
+    <!-- 展开态：一行一个菜 + 进度 + 操作 -->
+    <block wx:else>
+      <view class="oc-dish-list">
+        <view wx:for="{{item.dishes}}" wx:for-item="d" wx:key="name" class="oc-dish">
+          <image wx:if="{{d.image}}" class="oc-dish-img" src="{{d.image}}" mode="aspectFill" lazy-load="true" />
+          <text wx:else class="oc-dish-emoji">{{d.emoji}}</text>
+          <text class="oc-dish-name">{{d.name}}</text>
+          <text wx:if="{{d.note}}" class="oc-dish-note">（{{d.note}}）</text>
+          <text class="oc-dish-qty">x{{d.qty}}</text>
+        </view>
+      </view>
+
+      <!-- 四点进度：接单 → 买菜 → 准备做饭 → 出锅 -->
+      <view class="oc-progress" wx:if="{{item.showProgress}}">
+        <view class="oc-dot {{item.stepIdx >= 1 ? 'on' : ''}}"><view class="oc-dot-circle"></view><text class="oc-dot-label">接单</text></view>
+        <view class="oc-dot-line {{item.stepIdx >= 2 ? 'on' : ''}}"></view>
+        <view class="oc-dot {{item.stepIdx >= 2 ? 'on' : ''}}"><view class="oc-dot-circle"></view><text class="oc-dot-label">买菜</text></view>
+        <view class="oc-dot-line {{item.stepIdx >= 3 ? 'on' : ''}}"></view>
+        <view class="oc-dot {{item.stepIdx >= 3 ? 'on' : ''}}"><view class="oc-dot-circle"></view><text class="oc-dot-label">准备做饭</text></view>
+        <view class="oc-dot-line {{item.stepIdx >= 4 ? 'on' : ''}}"></view>
+        <view class="oc-dot {{item.stepIdx >= 4 ? 'on' : ''}}"><view class="oc-dot-circle"></view><text class="oc-dot-label">出锅</text></view>
+      </view>
+      <view wx:elif="{{item.isPendingConfirm}}" class="oc-wait">⏳ 待厨师确认订单</view>
+
+      <view class="oc-meta">{{item.moneyText}}</view>
+      <view wx:if="{{item.note}}" class="oc-note">备注：{{item.note}}</view>
+
+      <!-- 厨师删菜 / 换菜后，成员在自己订单下方看到原因 -->
+      <view wx:if="{{item.hasChanges}}" class="oc-changes">
+        <view wx:for="{{item.changes}}" wx:for-item="ch" wx:key="text" class="oc-change">⚠️ {{ch.text}}</view>
+      </view>
+
+      <!-- 已完成的单：折叠态里给出收起入口 -->
+      <view wx:if="{{item.collapsed}}" class="oc-mini-toggle" data-id="{{item.id}}" bindtap="toggleOpen">收起 ▴</view>
+
+      <view class="oc-actions">
+        <view class="oc-btn" data-id="{{item.id}}" bindtap="reorder" hover-class="btn-hover">再来一单</view>
+        <block wx:if="{{!item.isCancelled && !item.ended && item.isMine}}">
+          <view class="oc-btn oc-btn-edit" data-id="{{item.id}}" bindtap="editOrder" hover-class="btn-hover">修改</view>
+          <view class="oc-btn oc-btn-danger" data-id="{{item.id}}" bindtap="cancelOrder" hover-class="btn-hover">取消订单</view>
+        </block>
+        <block wx:elif="{{item.isCancelled && item.isMine}}">
+          <view class="oc-btn oc-btn-ghost" data-id="{{item.id}}" bindtap="removeOrder">删除记录</view>
+        </block>
+      </view>
+    </block>
+  </view>
+</template>
+
+<view class="page">
+  <!-- 消息：确认订单 / 进度更新 / 菜品改动都会推到这里；没未读时也是「微信提醒」的唯一入口 -->
+  <view class="msg-bar {{unread > 0 ? '' : 'msg-bar-idle'}}" bindtap="openMessages" hover-class="btn-hover">
+    <text class="msg-bar-text">{{unread > 0 ? '🔔 你有 ' + unread + ' 条新消息，点开查看' : '🔔 消息与微信提醒设置'}}</text>
+    <text class="msg-bar-arrow">›</text>
+  </view>
+
+  <view wx:if="{{chefIsMe}}" class="chef-banner" bindtap="goKitchen">
+    👨‍🍳 今天你掌勺 · 点这里按「接单→买菜→做饭→出锅」推进
+  </view>
+
+  <!-- 今晚菜品：厨师确认订单后，给所有人看的确定菜品（不含数量/价格/备注） -->
+  <view wx:if="{{hasTonight}}" class="tonight">
+    <view class="tonight-head">
+      <view class="tonight-title">🌙 今晚菜品（{{tonight.length}} 道）</view>
+      <view wx:if="{{todayFinished}}" class="tonight-thanks">🎉 {{finishedChefNick}}今晚辛苦啦</view>
+    </view>
+    <view class="tn-list">
+      <view wx:for="{{tonight}}" wx:key="name" class="tn-row">
+        <image wx:if="{{item.image}}" class="tn-img" src="{{item.image}}" mode="aspectFill" lazy-load="true" />
+        <view wx:else class="tn-emoji-wrap"><text class="tn-emoji">{{item.emoji}}</text></view>
+        <text class="tn-name">{{item.name}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{empty}}" class="empty">还没有订单，快去点餐吧～</view>
+
+  <block wx:else>
+    <!-- 今日订单（默认展开；分组头吸顶，往下滑也能随时收起） -->
+    <view class="grp">
+      <view class="grp-head" bindtap="toggleToday" hover-class="btn-hover">
+        <text class="grp-arrow {{openToday ? 'open' : ''}}">›</text>
+        <text class="grp-title">今日订单</text>
+        <text class="grp-count">{{counts.today}}</text>
+      </view>
+      <view wx:if="{{openToday}}">
+        <template wx:for="{{todayOrders}}" wx:key="id" is="orderCard" data="{{item}}" />
+        <view wx:if="{{counts.today === 0}}" class="grp-empty">今天还没下过单</view>
+      </view>
+    </view>
+
+    <!-- 我的历史订单 -->
+    <view class="grp">
+      <view class="grp-head" bindtap="toggleMine" hover-class="btn-hover">
+        <text class="grp-arrow {{openMine ? 'open' : ''}}">›</text>
+        <text class="grp-title">我的历史订单</text>
+        <text class="grp-count">{{counts.mine}}</text>
+      </view>
+      <view wx:if="{{openMine}}">
+        <template wx:for="{{mineHistory}}" wx:key="id" is="orderCard" data="{{item}}" />
+        <view wx:if="{{counts.mine === 0}}" class="grp-empty">还没有历史订单（昨天的单会出现在这里）</view>
+      </view>
+    </view>
+
+    <!-- 其他人的订单 -->
+    <view class="grp">
+      <view class="grp-head" bindtap="toggleOthers" hover-class="btn-hover">
+        <text class="grp-arrow {{openOthers ? 'open' : ''}}">›</text>
+        <text class="grp-title">其他人的订单</text>
+        <text class="grp-count">{{counts.others}}</text>
+      </view>
+      <view wx:if="{{openOthers}}">
+        <template wx:for="{{othersOrders}}" wx:key="id" is="orderCard" data="{{item}}" />
+        <view wx:if="{{counts.others === 0}}" class="grp-empty">其他家人还没点单</view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 消息中心弹层：中间内容可滚动，底部「已读 / 关闭」永远固定，不会被内容挤出屏幕 -->
+  <view class="mask" wx:if="{{showMessages}}" bindtap="closeMessages"></view>
+  <view class="msg-popup" wx:if="{{showMessages}}">
+    <view class="mp-title">🔔 消息</view>
+    <scroll-view class="mp-scroll" scroll-y="true">
+      <view wx:for="{{messages}}" wx:key="id" class="mp-item {{item.read ? '' : 'unread'}}">
+        <view class="mp-head">
+          <text class="mp-icon">{{item.icon}}</text>
+          <text class="mp-t">{{item.title}}</text>
+          <text class="mp-time">{{item.time}}</text>
+        </view>
+        <view class="mp-body">{{item.body}}</view>
+      </view>
+      <view wx:if="{{messages.length === 0}}" class="mp-empty">暂时没有消息</view>
+
+      <!-- 订阅设置：先说清「这台微信自己的状态」，再说怎么开 -->
+      <view wx:if="{{subLabel}}" class="mp-sub mp-sub-{{subTone}}">{{subLabel}}</view>
+      <view class="mp-ready" bindtap="enableMainNotify" hover-class="btn-hover">🔔 重新开启「下单 / 进度 / 取消」微信通知</view>
+      <view class="mp-ready" bindtap="enableReadyNotify" hover-class="btn-hover">🍚 开启「饭做好了」微信提醒</view>
+      <view class="mp-ready-hint">授权按微信号各自独立：上面这段只代表「你现在用的这台手机」。家里其他人要各自在自己手机上点一次，否则只收得到站内消息。一次性订阅点一次「允许」= 每类攒 1 条额度，弹窗里务必勾「总是保持以上选择」。</view>
+
+      <!-- 微信通知诊断：默认收起，想查再展开，不长期占位置 -->
+      <view class="mp-diag-toggle" bindtap="toggleDiag" hover-class="btn-hover">
+        <text class="mp-diag-toggle-t">🩺 微信通知诊断（最近 {{notifyLogs.length}} 次）</text>
+        <text class="mp-diag-toggle-a">{{showDiag ? '收起' : '展开'}} {{showDiag ? '▴' : '▾'}}</text>
+      </view>
+      <view wx:if="{{showDiag}}" class="mp-diag">
+        <view class="mp-diag-note">每条 = 给你本人发一次微信通知的结果（别人收到没收到，要在他自己的手机上查）；红字是没发出去的原因。没额度很常见：微信是「允许一次只能发一条」，点上面的按钮并勾「总是保持」即可自动攒额度。</view>
+        <view wx:if="{{notifyNote}}" class="mp-diag-note">{{notifyNote}}</view>
+        <block wx:for="{{notifyLogs}}" wx:for-index="di" wx:key="di">
+          <view class="mp-diag-row">
+            <text class="mp-diag-time">{{item.time}} {{item.kindText}}</text>
+            <text wx:if="{{item.ok}}" class="mp-diag-text ok">✅ 微信已送达</text>
+            <text wx:else class="mp-diag-text bad">❌ {{item.text}}</text>
+          </view>
+        </block>
+        <view wx:if="{{notifyLogs.length === 0 && !notifyNote}}" class="mp-diag-note">还没发过微信通知。下单 / 接单 / 推进进度后，这里会显示送达结果和失败原因。</view>
+      </view>
+    </scroll-view>
+
+    <view class="mp-actions">
+      <view class="mp-read" bindtap="markRead" hover-class="btn-hover">全部标为已读</view>
+      <view class="mp-close" bindtap="closeMessages" hover-class="btn-hover">关闭</view>
+    </view>
+  </view>
+</view>

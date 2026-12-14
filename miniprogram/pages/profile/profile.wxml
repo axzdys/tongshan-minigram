@@ -1,0 +1,63 @@
+<view class="page">
+  <view wx:if="{{error}}" class="guide">
+    <view class="guide-title">云端还没通</view>
+    <view class="guide-msg">{{error}}</view>
+  </view>
+
+  <view class="card">
+    <!-- 头像：圆形，没设置时圆内显示「头像」两字，设置后图片盖住 -->
+    <view class="field avatar-field">
+      <view class="avatar-circle" bindtap="openAvatarPicker" hover-class="btn-hover">
+        <image wx:if="{{avatarType === 'img'}}" class="avatar-img-full" src="{{avatarValue}}" mode="aspectFill" lazy-load />
+        <view wx:elif="{{avatarType === 'emoji'}}" class="avatar-emoji-full">{{avatarValue}}</view>
+        <view wx:else class="avatar-placeholder">头像</view>
+      </view>
+      <view class="avatar-side">
+        <text class="avatar-hint">点头像换一换：内置卡通 / 微信头像 / 相册</text>
+      </view>
+    </view>
+
+    <view class="field">
+      <text class="label">身份类型</text>
+      <view class="roles">
+        <view class="role {{roleType === 'family' ? 'role-on' : ''}}" data-role="family" bindtap="chooseRole" hover-class="btn-hover">家庭成员</view>
+        <view class="role {{roleType === 'friend' ? 'role-on' : ''}}" data-role="friend" bindtap="chooseRole" hover-class="btn-hover">朋友</view>
+        <view class="role {{roleType === 'guest' ? 'role-on' : ''}}" data-role="guest" bindtap="chooseRole" hover-class="btn-hover">访客</view>
+      </view>
+      <view class="role-hint">
+        <block wx:if="{{roleType === 'guest'}}">访客：能看菜单、能加购物车，但不能下单；「申请特批」会发给全家，任意家人接受后进备餐。你看不到家人列表。</block>
+        <block wx:elif="{{roleType === 'friend'}}">朋友：能直接下单、能当厨师，但仅当天有效——过了当天身份自动移出，需重新设置。</block>
+        <block wx:else>家庭成员：能看、能点、能直接下单，也能当厨师。身份永久保留。</block>
+      </view>
+    </view>
+
+    <view wx:if="{{roleType !== 'guest'}}" class="field">
+      <text class="label">称呼</text>
+      <input class="input" placeholder="例如：妈妈 / 小胖" value="{{nickInput}}" maxlength="12" bindinput="onNick" />
+    </view>
+
+    <view wx:if="{{roleType === 'family'}}" class="field">
+      <text class="label">家庭角色（选填，方便辨认）</text>
+      <view class="roles">
+        <view wx:for="{{roles}}" wx:key="*this"
+          class="role {{roleInput === item ? 'role-on' : ''}}" data-role="{{item}}" bindtap="onRole" hover-class="btn-hover">{{item}}</view>
+      </view>
+    </view>
+
+    <view class="save-btn" bindtap="saveProfile" hover-class="btn-hover">保存</view>
+    <view class="page-hint">身份只是标签：家庭成员和朋友都能点餐，访客要家人接受才能进备餐；朋友身份当天有效。</view>
+  </view>
+
+  <!-- 头像选择弹层 -->
+  <view class="mask" wx:if="{{showAvatarPicker}}" bindtap="closeAvatarPicker"></view>
+  <view class="avatar-picker" wx:if="{{showAvatarPicker}}">
+    <view class="ap-title">选个头像</view>
+    <view class="ap-grid">
+      <view wx:for="{{builtinAvatars}}" wx:key="*this" class="ap-item {{avatarValue === item ? 'ap-item-on' : ''}}"
+        data-emoji="{{item}}" bindtap="chooseBuiltin" hover-class="btn-hover">{{item}}</view>
+    </view>
+    <button class="ap-wechat-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">用微信头像</button>
+    <view class="ap-btn" bindtap="chooseAlbum" hover-class="btn-hover">从相册选 / 拍照</view>
+    <view class="ap-cancel" bindtap="closeAvatarPicker">取消</view>
+  </view>
+</view>

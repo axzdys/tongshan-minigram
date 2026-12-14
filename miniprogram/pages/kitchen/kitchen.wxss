@@ -1,0 +1,615 @@
+.page {
+  padding: 24rpx;
+  padding-bottom: 60rpx;
+  box-sizing: border-box;
+}
+
+.loading {
+  text-align: center;
+  color: #999;
+  margin-top: 200rpx;
+  font-size: 28rpx;
+}
+
+.empty {
+  text-align: center;
+  color: #999;
+  margin-top: 200rpx;
+  font-size: 28rpx;
+}
+
+/* 顶部 */
+.top {
+  background: linear-gradient(135deg, #fff3ec 0%, #fffaf7 100%);
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin-bottom: 20rpx;
+}
+
+.top-chef {
+  display: flex;
+  align-items: center;
+}
+
+.top-emoji {
+  font-size: 56rpx;
+  margin-right: 18rpx;
+}
+
+.top-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #333;
+}
+
+.top-sub {
+  font-size: 22rpx;
+  color: #999;
+  margin-top: 6rpx;
+}
+
+/* 区块标题 */
+.section-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #333;
+  margin: 24rpx 4rpx 12rpx;
+}
+
+/* 菜品卡 */
+.dish-card {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 20rpx 24rpx;
+  margin-bottom: 16rpx;
+}
+
+.dc-head {
+  display: flex;
+  align-items: center;
+}
+
+.dc-emoji {
+  font-size: 40rpx;
+  margin-right: 12rpx;
+}
+
+.dc-name {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #333;
+  flex: 1;
+}
+
+.dc-qty {
+  font-size: 24rpx;
+  color: var(--primary);
+  background: rgba(255, 107, 53, 0.12);
+  border-radius: 20rpx;
+  padding: 4rpx 16rpx;
+}
+
+.dc-comments {
+  margin-top: 12rpx;
+  background: #f8f8f8;
+  border-radius: 12rpx;
+  padding: 12rpx 16rpx;
+}
+
+.dc-comment {
+  font-size: 24rpx;
+  color: #555;
+  line-height: 1.8;
+}
+
+.dc-who {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.dc-no-comment {
+  font-size: 22rpx;
+  color: #bbb;
+  margin-top: 10rpx;
+}
+
+/* 成员卡 */
+.member-card {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 20rpx 24rpx;
+  margin-bottom: 16rpx;
+}
+
+.mc-head {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 8rpx;
+}
+
+.mc-line {
+  font-size: 24rpx;
+  color: #666;
+  line-height: 1.8;
+  padding-left: 8rpx;
+  border-left: 4rpx solid rgba(255, 107, 53, 0.3);
+  margin: 4rpx 0;
+}
+
+.mc-none {
+  font-size: 22rpx;
+  color: #bbb;
+}
+
+/* —— 确认订单 —— */
+/* —— 谁想吃（小头像 + 名字） —— */
+.dc-eaters {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 14rpx;
+}
+
+.dc-eater {
+  display: flex;
+  align-items: center;
+  background: #f8f8f8;
+  border-radius: 26rpx;
+  padding: 6rpx 16rpx 6rpx 6rpx;
+  margin: 0 12rpx 10rpx 0;
+}
+
+.dc-eater-avatar {
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 50%;
+  margin-right: 8rpx;
+  flex-shrink: 0;
+}
+
+.dc-eater-emoji {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24rpx;
+  background: #fff3ec;
+}
+
+.dc-eater-initial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20rpx;
+  color: var(--primary);
+  background: rgba(255, 107, 53, 0.12);
+  font-weight: 600;
+}
+
+.dc-eater-name {
+  font-size: 24rpx;
+  color: #333;
+}
+
+.dc-eater-note {
+  font-size: 20rpx;
+  color: #999;
+  margin-left: 8rpx;
+}
+
+/* 菜品图（有图时替代 emoji） */
+.dc-img {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 12rpx;
+  margin-right: 14rpx;
+  flex-shrink: 0;
+}
+
+/* ===== 确认订单 / 编辑今日菜 / 进度条 ===== */
+.confirm-btn {
+  margin-top: 20rpx;
+  background: #ff6b35;
+  color: #fff;
+  font-size: 30rpx;
+  font-weight: 600;
+  text-align: center;
+  border-radius: 14rpx;
+  padding: 22rpx 0;
+}
+.confirm-btn.confirmed {
+  background: #e8f6ec;
+  color: #2a9c52;
+  font-size: 26rpx;
+  font-weight: 400;
+}
+.confirm-btn.done {
+  background: #07a35a;
+  color: #fff;
+  font-size: 28rpx;
+}
+.edit-today {
+  margin-top: 16rpx;
+  background: #fff;
+  border: 1rpx solid #ffd9c7;
+  border-radius: 14rpx;
+  padding: 18rpx 20rpx;
+  font-size: 27rpx;
+  color: #ff6b35;
+  font-weight: 600;
+}
+.edit-today-hint {
+  display: block;
+  font-size: 21rpx;
+  color: #aaa;
+  font-weight: 400;
+  margin-top: 6rpx;
+}
+
+.progress-card {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 24rpx 20rpx;
+  margin-bottom: 20rpx;
+}
+.pc-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.pc-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #333;
+}
+.pc-stage {
+  font-size: 24rpx;
+  color: #ff6b35;
+}
+.pc-bar {
+  display: flex;
+  align-items: center;
+  margin: 26rpx 0 10rpx;
+}
+/* 每个环节都是一枚按钮：红=未进行、橙=正在进行、绿=已完成 */
+.pc-node {
+  flex: 1;
+  min-width: 0;
+  border-radius: 14rpx;
+  padding: 18rpx 4rpx 14rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 2rpx solid transparent;
+  background: #eee;
+}
+.pc-node.pc-todo { background: #fa5151; }
+.pc-node.pc-current { background: #ff8f1f; box-shadow: 0 0 0 4rpx rgba(255, 143, 31, 0.18); }
+.pc-node.pc-done { background: #07a35a; }
+.pc-node.pc-clickable { border-color: #ffc9b8; }
+.pc-node.pc-clickable:active { opacity: 0.8; }
+.pc-dot {
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.26);
+  color: #fff;
+  font-size: 22rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pc-label {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #fff;
+  margin-top: 8rpx;
+}
+.pc-line {
+  width: 14rpx;
+  height: 4rpx;
+  background: #e5e5e5;
+  flex-shrink: 0;
+}
+.pc-line.on {
+  background: #07a35a;
+}
+.pc-manage {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 20rpx;
+  border-top: 1rpx solid #f2f2f2;
+  padding-top: 18rpx;
+}
+.pc-mbtn {
+  font-size: 24rpx;
+  color: #666;
+  background: #f6f6f6;
+  border-radius: 28rpx;
+  padding: 12rpx 22rpx;
+  margin-right: 16rpx;
+}
+.pc-mbtn-danger {
+  color: #fa5151;
+  background: #fff0f0;
+}
+.pc-hint {
+  width: 100%;
+  font-size: 20rpx;
+  color: #bbb;
+  margin-top: 14rpx;
+}
+.pc-hint-done {
+  color: #07a35a;
+  font-size: 23rpx;
+}
+
+/* ===== 出锅完成卡片 ===== */
+.done-card {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 48rpx 24rpx;
+  text-align: center;
+  margin-bottom: 20rpx;
+}
+.done-emoji { font-size: 72rpx; }
+.done-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #07a35a;
+  margin-top: 12rpx;
+}
+.done-sub {
+  font-size: 24rpx;
+  color: #999;
+  margin-top: 10rpx;
+  line-height: 1.7;
+}
+
+/* ===== 弹层 ===== */
+.mask {
+  position: fixed;
+  left: 0; right: 0; top: 0; bottom: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 200;
+}
+.popup {
+  position: fixed;
+  left: 32rpx;
+  right: 32rpx;
+  top: 50%;
+  transform: translateY(-50%);
+  background: #fff;
+  border-radius: 24rpx;
+  padding: 32rpx 28rpx;
+  z-index: 210;
+  max-height: 86vh;
+  box-sizing: border-box;
+  /* 竖向 flex + 隐藏溢出：内容多时由内部 scroll-view 滚，底部按钮永远看得见 */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* 标题、说明和底部按钮不被压缩；可滚内容只放在 scroll-view 里 */
+.pp-title,
+.pp-sub,
+.pp-target,
+.pp-label,
+.pp-input,
+.pp-custom,
+.pp-primary,
+.pp-close {
+  flex-shrink: 0;
+}
+
+/* 填原因弹层的可滚内容区 */
+.pp-body {
+  max-height: 52vh;
+  margin-top: 10rpx;
+  flex-shrink: 0;
+}
+.pp-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #333;
+}
+.pp-sub {
+  font-size: 23rpx;
+  color: #999;
+  line-height: 1.6;
+  margin-top: 10rpx;
+}
+/* 「改的是：老大点的」——多份同名菜时让厨师确认改的是哪一份 */
+.pp-target {
+  margin-top: 10rpx;
+  padding: 10rpx 16rpx;
+  border-radius: 10rpx;
+  background: #fff4ec;
+  color: #d9662f;
+  font-size: 23rpx;
+  line-height: 1.5;
+}
+.pp-list {
+  max-height: 50vh;
+  margin: 20rpx 0 8rpx;
+  flex-shrink: 0;
+}
+.pp-list-short {
+  max-height: 40vh;
+}
+.pp-item {
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid #f5f5f5;
+}
+
+.pp-ops {
+  display: flex;
+  align-items: center;
+  margin-top: 10rpx;
+  padding-left: 80rpx;
+}
+
+.pp-stepper {
+  display: flex;
+  align-items: center;
+  margin-right: auto;
+}
+
+/* 行内加减份数 */
+.pp-step {
+  width: 52rpx;
+  height: 52rpx;
+  line-height: 50rpx;
+  text-align: center;
+  border-radius: 50%;
+  background: #f2f2f2;
+  color: #555;
+  font-size: 28rpx;
+  flex-shrink: 0;
+}
+
+.pp-step-off {
+  color: #ccc;
+}
+
+.pp-step-num {
+  min-width: 96rpx;
+  text-align: center;
+  font-size: 23rpx;
+  color: #333;
+}
+
+/* 填原因弹层里的「这次动几份」 */
+.pp-qty-row {
+  display: flex;
+  align-items: center;
+  margin-top: 20rpx;
+}
+
+.pp-qty-label {
+  font-size: 25rpx;
+  color: #555;
+  margin-right: 20rpx;
+  flex-shrink: 0;
+}
+
+.pp-qty-stepper {
+  display: flex;
+  align-items: center;
+}
+
+.pp-row {
+  display: flex;
+  align-items: center;
+}
+.pp-img {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 12rpx;
+  margin-right: 16rpx;
+  flex-shrink: 0;
+}
+.pp-emoji {
+  width: 64rpx;
+  height: 64rpx;
+  line-height: 64rpx;
+  text-align: center;
+  font-size: 38rpx;
+  background: #faf4ef;
+  border-radius: 12rpx;
+  margin-right: 16rpx;
+  flex-shrink: 0;
+}
+.pp-info {
+  flex: 1;
+  min-width: 0;
+}
+.pp-name {
+  font-size: 27rpx;
+  color: #333;
+}
+.pp-qty {
+  font-size: 21rpx;
+  color: #aaa;
+  margin-top: 4rpx;
+}
+.pp-op {
+  font-size: 23rpx;
+  color: #ff6b35;
+  padding: 10rpx 16rpx;
+  border-radius: 24rpx;
+  background: #fff3ec;
+  margin-left: 10rpx;
+  flex-shrink: 0;
+}
+.pp-op-danger {
+  color: #fa5151;
+  background: #fff0f0;
+}
+.pp-choose {
+  font-size: 23rpx;
+  color: #ff6b35;
+  flex-shrink: 0;
+}
+.pp-empty {
+  font-size: 23rpx;
+  color: #aaa;
+  text-align: center;
+  padding: 30rpx 0;
+}
+.pp-custom {
+  display: flex;
+  align-items: center;
+  margin-top: 16rpx;
+}
+.pp-custom-btn {
+  font-size: 23rpx;
+  color: #fff;
+  background: #ff6b35;
+  border-radius: 24rpx;
+  padding: 14rpx 20rpx;
+  margin-left: 12rpx;
+  flex-shrink: 0;
+}
+.pp-label {
+  font-size: 25rpx;
+  color: #555;
+  margin: 24rpx 0 12rpx;
+}
+.pp-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: #f7f7f7;
+  border-radius: 12rpx;
+  padding: 18rpx 20rpx;
+  font-size: 26rpx;
+  color: #333;
+}
+.pp-preview {
+  font-size: 23rpx;
+  color: #e07a3f;
+  background: #fff7f1;
+  border-radius: 12rpx;
+  padding: 16rpx 18rpx;
+  margin: 18rpx 0;
+  line-height: 1.6;
+}
+.pp-primary {
+  text-align: center;
+  background: #ff6b35;
+  color: #fff;
+  font-size: 28rpx;
+  border-radius: 40rpx;
+  padding: 20rpx 0;
+  margin-top: 18rpx;
+}
+.pp-primary.disabled {
+  opacity: 0.6;
+}
+.pp-close {
+  text-align: center;
+  color: #999;
+  font-size: 26rpx;
+  padding: 20rpx 0 0;
+}

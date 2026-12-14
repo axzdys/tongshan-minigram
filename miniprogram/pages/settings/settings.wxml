@@ -1,0 +1,57 @@
+<view class="page">
+  <view wx:if="{{error}}" class="guide">
+    <view class="guide-title">云端还没通</view>
+    <view class="guide-msg">{{error}}</view>
+  </view>
+
+  <!-- 我是谁：只留一行摘要（头像 + 称呼 + 身份 + 角色），点进去改 -->
+  <view class="card entry pe-card" bindtap="goProfile" hover-class="btn-hover">
+    <view class="pe-avatar">
+      <image wx:if="{{avatarType === 'img'}}" class="pe-avatar-img" src="{{avatarValue}}" mode="aspectFill" lazy-load />
+      <view wx:elif="{{avatarType === 'emoji'}}" class="pe-avatar-emoji">{{avatarValue}}</view>
+      <view wx:else class="pe-avatar-none">头</view>
+    </view>
+    <view class="pe-main">
+      <view class="pe-name">{{hasProfile ? (nickInput || '未填称呼') : '还没设置我是谁'}}</view>
+      <view class="pe-sub">{{hasProfile ? roleSummary : '填一下头像、身份和角色'}}</view>
+    </view>
+    <text class="entry-arrow">›</text>
+  </view>
+
+  <!-- 待处理的访客特批（访客看不到） -->
+  <view wx:if="{{roleType !== 'guest' && approvals.length > 0}}" class="card approve-card">
+    <view class="card-head">
+      <text class="card-title">待我处理的特批</text>
+      <text class="card-sub">{{approvals.length}} 条</text>
+    </view>
+    <view wx:for="{{approvals}}" wx:key="id" class="appr-item">
+      <view class="appr-head">
+        <text class="appr-from">{{item.byNick}}</text>
+        <text class="appr-money">{{item.moneyText}}</text>
+      </view>
+      <view class="appr-dishes">{{item.dishText}}</view>
+      <view wx:if="{{item.note}}" class="appr-note">备注：{{item.note}}</view>
+      <view class="appr-actions">
+        <view class="appr-reject" data-id="{{item.id}}" bindtap="reject" hover-class="btn-hover">拒绝</view>
+        <view class="appr-approve" data-id="{{item.id}}" bindtap="approve" hover-class="btn-hover">接受并接单</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 家庭管理：成员、邀请码、离开 / 解散都在里面 -->
+  <view class="card entry" bindtap="goFamilyEntry" hover-class="btn-hover">
+    <view class="entry-main">
+      <view class="entry-title">家庭管理</view>
+      <view class="entry-sub">{{familyName ? (familyName + (memberCount ? ' · ' + memberCount + ' 人' : '')) : '还没加入家庭，点这里去创建或加入'}}</view>
+    </view>
+    <text class="entry-arrow">›</text>
+  </view>
+
+  <!-- 菜单管理入口（访客不可见：访客只看不管理） -->
+  <view wx:if="{{roleType !== 'guest'}}" class="card entry" bindtap="goMenuAdmin" hover-class="btn-hover">
+    <text class="entry-title">菜单管理</text>
+    <text class="entry-arrow">›</text>
+  </view>
+
+  <view class="tip">身份只是标签，家庭成员和朋友都能点餐；访客需经你「接受」才能进入备餐。「今天谁下厨」每天 0 点自动重置。</view>
+</view>

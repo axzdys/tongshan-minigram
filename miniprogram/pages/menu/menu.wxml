@@ -1,0 +1,199 @@
+<view class="page">
+  <!-- 顶部 -->
+  <view class="top-bar">
+    <text class="top-title">今天吃什么</text>
+  </view>
+
+  <!-- 今天谁下厨 / 收到的戳（点此进家人管理；内部按钮用 catchtap 避免重复触发） -->
+  <view wx:if="{{familyLine}}" class="family-line" bindtap="goFamily">
+    <text class="family-text">{{familyLine}}</text>
+    <view wx:if="{{canClaimChef}}" class="family-claim" catchtap="claimChef" hover-class="btn-hover">今天我下厨</view>
+    <block wx:elif="{{chefIsMe}}">
+      <text class="family-tag">你掌勺中</text>
+    </block>
+    <block wx:elif="{{meRequested}}">
+      <text class="family-tag">已申请抢厨</text>
+    </block>
+    <view wx:elif="{{canRequestChef}}" class="family-rob" catchtap="requestChef">抢厨</view>
+    <text wx:else class="family-arrow">›</text>
+  </view>
+
+  <!-- 修改模式提示条 -->
+  <view wx:if="{{editingId}}" class="edit-bar">
+    <text class="edit-text">正在修改订单 {{editingId}}</text>
+    <text class="edit-cancel" bindtap="cancelEdit">取消修改</text>
+  </view>
+
+  <scroll-view class="cats" scroll-x="true">
+    <view wx:for="{{categories}}" wx:key="*this"
+      class="cat {{activeCategory === item ? 'cat-active' : ''}}"
+      data-cat="{{item}}" bindtap="switchCategory">{{item}}</view>
+  </scroll-view>
+
+  <view class="dish-list">
+    <view wx:for="{{visibleDishes}}" wx:key="id" class="dish {{item.available === false ? 'dish-off' : ''}}">
+      <view class="dish-thumb">
+        <image wx:if="{{item.image}}" class="dish-img" src="{{item.image}}" mode="aspectFill" lazy-load="{{index >= 6}}" binderror="onDishImgError" data-id="{{item.id}}" />
+        <text wx:else class="dish-emoji">{{item.emoji || '🍽'}}</text>
+      </view>
+      <view class="dish-info">
+        <view class="dish-name">{{item.name}}<text wx:if="{{item.available === false}}" class="dish-off-tag">已下架</text></view>
+        <view class="dish-desc">{{item.desc}}</view>
+        <view class="dish-bottom">
+          <view wx:if="{{item.priceLabel}}" class="dish-price">{{item.priceLabel}}</view>
+          <view class="dish-recipe" catchtap="openRecipe" data-id="{{item.id}}" hover-class="btn-hover">📖 菜谱</view>
+        </view>
+      </view>
+      <view class="dish-actions">
+        <text wx:if="{{item.available === false}}" class="dish-off-text">今天不做</text>
+        <block wx:else>
+          <block wx:if="{{cartQty[item.id] > 0}}">
+            <view class="step" data-id="{{item.id}}" bindtap="dec">－</view>
+            <view class="dish-qty">{{cartQty[item.id]}}</view>
+          </block>
+          <view class="dish-add" data-id="{{item.id}}" bindtap="addToCart" hover-class="btn-hover">＋</view>
+        </block>
+      </view>
+    </view>
+    <view wx:if="{{visibleDishes.length === 0}}" class="empty">这个分类还没有菜～</view>
+  </view>
+
+  <!-- 底部购物车栏：点它就弹出“已点菜品”面板，不跳页 -->
+  <view class="cart-bar" bindtap="openSheet">
+    <view class="cart-icon">🛒
+      <view wx:if="{{cartCount > 0}}" class="cart-badge">{{cartCount}}</view>
+    </view>
+    <view class="cart-text">{{cartCount > 0 ? ('已选 ' + cartCount + ' 份' + (showMoney ? ' · ¥' + cartTotal : '')) : '还没选菜'}}</view>
+    <view class="cart-go">已点菜品</view>
+  </view>
+
+  <!-- 已点菜品弹层 -->
+  <view class="mask" wx:if="{{showSheet}}" bindtap="closeSheet"></view>
+  <view class="sheet" wx:if="{{showSheet}}">
+    <view class="sheet-head">
+      <text class="sheet-title">{{editingId ? '修改菜品' : '已点菜品'}}</text>
+      <text class="sheet-close" bindtap="closeSheet">×</text>
+    </view>
+
+    <scroll-view class="sheet-list" scroll-y="true">
+      <view wx:if="{{cart.length === 0}}" class="sheet-empty">还没选菜哦～</view>
+      <view wx:for="{{cart}}" wx:key="id" class="sheet-item-wrap">
+        <view class="sheet-item">
+          <image wx:if="{{item.image}}" class="si-img" src="{{item.image}}" mode="aspectFill" lazy-load="true" />
+          <text wx:else class="si-emoji">{{item.emoji || '🍽'}}</text>
+          <view class="si-info">
+            <view class="si-name">{{item.name}}</view>
+            <view wx:if="{{item.priceLabel}}" class="si-price">{{item.priceLabel}}</view>
+            <view wx:if="{{item.note}}" class="si-note-tag">📝 {{item.note}}</view>
+          </view>
+          <view class="si-right">
+            <view class="si-comment {{item.note ? 'on' : ''}}" data-id="{{item.id}}" bindtap="toggleItemNote">💬</view>
+            <view class="si-stepper">
+              <view class="step" data-id="{{item.id}}" bindtap="dec">－</view>
+              <view class="step-num">{{item.qty}}</view>
+              <view class="step" data-id="{{item.id}}" bindtap="inc">＋</view>
+            </view>
+          </view>
+        </view>
+        <view wx:if="{{openItemNoteId === item.id}}" class="si-note-edit">
+          <textarea class="textarea" placeholder="给这道菜单独加备注，如：少辣、多加葱" value="{{itemNoteDraft}}" bindinput="onItemNote"></textarea>
+          <view class="si-note-save" data-id="{{item.id}}" bindtap="saveItemNote">保存备注</view>
+        </view>
+      </view>
+    </scroll-view>
+
+    <view class="sheet-form">
+      <view class="field">
+        <text class="label">口味 / 备注</text>
+        <textarea class="textarea" placeholder="例如：少辣、多放葱" value="{{note}}" bindinput="onNote"></textarea>
+      </view>
+      <view class="field">
+        <text class="label">谁点的</text>
+        <input class="input" placeholder="{{roleType === 'guest' ? '访客' : '例如：妈妈'}}" value="{{who}}" bindinput="onWho"></input>
+      </view>
+      <view class="submit-bar">
+        <view class="total">{{showMoney ? ('合计 ¥' + cartTotal) : ('共 ' + cartCount + ' 份')}}</view>
+        <block wx:if="{{roleType === 'guest'}}">
+          <view wx:if="{{guestPending}}" class="guest-tip">你有一条待特批订单，暂不能重复提交</view>
+          <view wx:else class="submit-btn guest-approve {{cart.length > 0 && !submitting ? '' : 'disabled'}}" bindtap="submit" hover-class="btn-hover">{{submitting ? '提交中…' : '申请特批'}}</view>
+        </block>
+        <view wx:else class="submit-btn {{cart.length > 0 && !submitting ? '' : 'disabled'}}" bindtap="submit" hover-class="btn-hover">{{submitting ? '提交中…' : (editingId ? '保存修改' : '提交订单')}}</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 做法弹层：内容就是菜品数据里的 recipeIntro / recipeUrl，在「设置 → 菜单管理」可改 -->
+  <view class="mask" wx:if="{{showRecipe}}" bindtap="closeRecipe"></view>
+  <view class="recipe-popup" wx:if="{{showRecipe}}">
+    <view class="rp2-title">📖 {{recipeView.name}}</view>
+    <!-- 做法可能很长：中间内容单独滚动，底部「关闭」固定 -->
+    <scroll-view class="rp2-body" scroll-y="true">
+      <view class="rp2-kind rp2-kind-{{recipeView.kind}}">{{recipeView.kindLabel}}</view>
+
+      <view wx:for="{{recipeView.lines}}" wx:key="id" class="rp2-line rp2-line-{{item.type}}">
+        <text wx:if="{{item.type === 'step'}}" class="rp2-step-num">{{item.no}}</text>
+        <text class="rp2-line-text">{{item.text}}</text>
+      </view>
+
+      <block wx:if="{{recipeView.showLink}}">
+        <view class="rp2-link">{{recipeView.url}}</view>
+        <view class="rp2-copy" bindtap="copyRecipeLink">复制链接，去浏览器打开</view>
+      </block>
+
+      <view wx:if="{{recipeView.isFallback}}" class="rp2-tip">这道菜还没写做法。去「设置 → 菜单管理 → 编辑」，把食材和步骤填进「菜谱内容」，就变成内置做法。</view>
+      <view wx:else class="rp2-tip">做法内容可在「设置 → 菜单管理」里随时修改</view>
+    </scroll-view>
+
+    <view class="rp2-close" bindtap="closeRecipe">关闭</view>
+  </view>
+
+  <!-- 首次进入：创建/加入家庭 + 选择身份 -->
+  <view class="mask" wx:if="{{showRolePopup}}" bindtap="closePopup"></view>
+  <view class="role-popup" wx:if="{{showRolePopup}}">
+    <!-- 首次引导内容较多：中间可滚，底部「稍后再说 / 确定」固定 -->
+    <scroll-view class="rp-body" scroll-y="true">
+      <view class="rp-title">先选一下你的身份</view>
+      <view class="rp-sub">每个家庭数据独立：菜单、订单、备餐只在本家庭内共享。创建一个家庭，或用家人给你的邀请码加入。</view>
+
+      <view class="field">
+        <text class="label">第一步：家庭</text>
+        <view class="rp-roles">
+          <view class="rp-role {{popupMode === 'create' ? 'on' : ''}}" data-mode="create" bindtap="choosePopupMode">创建新家庭</view>
+          <view class="rp-role {{popupMode === 'join' ? 'on' : ''}}" data-mode="join" bindtap="choosePopupMode">邀请码加入</view>
+        </view>
+        <view wx:if="{{popupMode === 'create'}}" class="field-inner">
+          <input class="input" placeholder="家庭名称（如：老王家）" value="{{popupFamilyName}}" maxlength="12" bindinput="onPopupFamilyName" />
+        </view>
+        <view wx:else class="field-inner">
+          <input class="input rp-invite" placeholder="6 位邀请码" value="{{popupInvite}}" maxlength="6" bindinput="onPopupInvite" />
+        </view>
+      </view>
+
+      <view class="field">
+        <text class="label">第二步：你在这个家庭里的身份</text>
+        <view class="rp-roles">
+          <view class="rp-role {{popupRole === 'family' ? 'on' : ''}}" data-role="family" bindtap="choosePopupRole">家庭成员</view>
+          <view class="rp-role {{popupRole === 'friend' ? 'on' : ''}}" data-role="friend" bindtap="choosePopupRole">朋友</view>
+          <view class="rp-role {{popupRole === 'guest' ? 'on' : ''}}" data-role="guest" bindtap="choosePopupRole">访客</view>
+        </view>
+        <view class="rp-hint">家庭成员能直接下单；朋友当天有效，次日自动移出；访客能看能点但不能下单，需走「申请特批」</view>
+      </view>
+
+      <view wx:if="{{popupRole !== 'guest'}}" class="field">
+        <text class="label">你的称呼</text>
+        <input class="input" placeholder="例如：妈妈 / 小胖" value="{{popupNick}}" maxlength="12" bindinput="onPopupNick" />
+      </view>
+      <view wx:if="{{popupRole === 'family'}}" class="field">
+        <text class="label">家庭角色（选填，方便辨认）</text>
+        <view class="rp-tag-wrap">
+          <view wx:for="{{['妈妈','爸爸','老婆','老公','儿子','女儿','弟弟','妹妹','爷爷','奶奶']}}" wx:key="*this"
+            class="rp-tag {{popupRoleTag === item ? 'rp-tag-on' : ''}}" data-tag="{{item}}" bindtap="onPopupRoleTag">{{item}}</view>
+        </view>
+      </view>
+    </scroll-view>
+    <view class="rp-btns">
+      <view class="rp-skip" bindtap="closePopup">稍后再说</view>
+      <view class="rp-confirm" bindtap="confirmPopup">确定</view>
+    </view>
+  </view>
+</view>

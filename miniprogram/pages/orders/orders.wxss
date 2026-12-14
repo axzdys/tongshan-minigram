@@ -1,0 +1,656 @@
+.page {
+  padding: 20rpx 20rpx 60rpx;
+}
+
+.empty {
+  text-align: center;
+  color: #bbb;
+  font-size: 28rpx;
+  padding: 120rpx 0;
+}
+
+/* 厨师掌勺提示条 */
+.chef-banner {
+  font-size: 24rpx;
+  color: #fff;
+  background: linear-gradient(90deg, #ff6b35, #ff8c42);
+  border-radius: 12rpx;
+  padding: 16rpx 20rpx;
+  margin-bottom: 16rpx;
+  line-height: 1.5;
+}
+
+/* —— 今晚菜品 —— */
+.tonight {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin-bottom: 20rpx;
+  border: 1rpx solid rgba(255, 107, 53, 0.25);
+}
+
+.tonight-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16rpx;
+}
+.tonight-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #333;
+}
+.tonight-thanks {
+  font-size: 22rpx;
+  color: #07a35a;
+  background: #e9f8ef;
+  border-radius: 30rpx;
+  padding: 8rpx 16rpx;
+  white-space: nowrap;
+  margin-left: 12rpx;
+}
+
+.tn-list {
+  border-top: 1rpx solid #f2f2f2;
+}
+
+.tn-row {
+  display: flex;
+  align-items: center;
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid #f7f7f7;
+}
+
+.tn-img {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 12rpx;
+  margin-right: 16rpx;
+  flex-shrink: 0;
+}
+
+.tn-emoji-wrap {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 12rpx;
+  background: #fff7f3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 16rpx;
+  flex-shrink: 0;
+}
+
+.tn-emoji {
+  font-size: 34rpx;
+}
+
+.tn-name {
+  font-size: 28rpx;
+  color: #333;
+}
+
+/* —— 分组（头部吸顶） —— */
+.grp {
+  margin-bottom: 8rpx;
+}
+
+.grp-head {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  background: #f5f5f5;
+  padding: 20rpx 8rpx 16rpx;
+}
+
+.grp-arrow {
+  display: inline-block;
+  font-size: 30rpx;
+  color: var(--primary);
+  transform: rotate(90deg);
+  transition: transform 0.2s;
+  margin-right: 10rpx;
+}
+
+.grp-arrow.open {
+  transform: rotate(270deg);
+}
+
+.grp-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #333;
+}
+
+.grp-count {
+  font-size: 22rpx;
+  color: #999;
+  background: #e9e9e9;
+  border-radius: 20rpx;
+  padding: 2rpx 14rpx;
+  margin-left: 14rpx;
+}
+
+/* —— 订单卡 —— */
+.order-card {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin-bottom: 16rpx;
+}
+
+.order-card-cancelled {
+  background: #f7f7f7;
+  border: 1rpx dashed #e0e0e0;
+}
+
+.order-card-cancelled .oc-who,
+.order-card-cancelled .oc-dish-name {
+  color: #999;
+}
+
+.oc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 14rpx;
+}
+
+.oc-who-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.oc-who {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #333;
+}
+
+.mine-tag {
+  font-size: 20rpx;
+  color: var(--primary);
+  background: rgba(255, 107, 53, 0.12);
+  border-radius: 8rpx;
+  padding: 2rpx 8rpx;
+  margin-left: 10rpx;
+}
+
+.oc-time {
+  font-size: 22rpx;
+  color: #bbb;
+  margin-left: 12rpx;
+}
+
+.oc-edited {
+  color: var(--primary);
+}
+
+.oc-status {
+  font-size: 24rpx;
+  color: #fff;
+  background: var(--primary);
+  border-radius: 20rpx;
+  padding: 4rpx 16rpx;
+  flex-shrink: 0;
+}
+
+.oc-status-cancelled { background: #bdbdbd; }
+.oc-status-pending { background: #ffb300; }
+.oc-status-approved { background: #07c160; }
+.oc-status-rejected { background: #bdbdbd; }
+.oc-status-placed { background: var(--primary); }
+.oc-status-accepted { background: #ff8c42; }
+.oc-status-buying { background: #3a7afe; }
+.oc-status-cooking { background: #9b59f6; }
+.oc-status-done { background: #07c160; }
+
+/* 菜品：一行一个 */
+.oc-dish-list {
+  border-top: 1rpx solid #f2f2f2;
+  padding-top: 6rpx;
+}
+
+.oc-dish {
+  display: flex;
+  align-items: center;
+  padding: 10rpx 0;
+}
+
+.oc-dish-img {
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 10rpx;
+  margin-right: 14rpx;
+  flex-shrink: 0;
+}
+
+.oc-dish-emoji {
+  font-size: 34rpx;
+  width: 52rpx;
+  text-align: center;
+  margin-right: 14rpx;
+  flex-shrink: 0;
+}
+
+.oc-dish-name {
+  font-size: 28rpx;
+  color: #333;
+}
+
+.oc-dish-note {
+  font-size: 22rpx;
+  color: #999;
+  margin-left: 6rpx;
+}
+
+.oc-dish-qty {
+  font-size: 24rpx;
+  color: #999;
+  margin-left: auto;
+}
+
+/* 折叠态：只露图片 */
+.oc-mini {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6rpx 0;
+}
+
+.oc-mini-imgs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.oc-mini-img {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 12rpx;
+  margin: 4rpx 10rpx 4rpx 0;
+}
+
+.oc-mini-emoji {
+  font-size: 40rpx;
+  margin: 4rpx 12rpx 4rpx 0;
+}
+
+.oc-mini-hint {
+  font-size: 22rpx;
+  color: #bbb;
+  flex-shrink: 0;
+}
+
+.oc-mini-toggle {
+  font-size: 22rpx;
+  color: #bbb;
+  text-align: center;
+  padding: 8rpx 0 0;
+}
+
+/* 四点进度 */
+.oc-progress {
+  display: flex;
+  align-items: center;
+  margin-top: 16rpx;
+}
+
+.oc-dot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.oc-dot-circle {
+  width: 18rpx;
+  height: 18rpx;
+  border-radius: 50%;
+  background: #e0e0e0;
+}
+
+.oc-dot.on .oc-dot-circle {
+  background: var(--primary);
+  box-shadow: 0 0 0 6rpx rgba(255, 107, 53, 0.15);
+}
+
+.oc-dot-label {
+  font-size: 20rpx;
+  color: #bbb;
+  margin-top: 6rpx;
+}
+
+.oc-dot.on .oc-dot-label {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.oc-dot-line {
+  flex: 1;
+  height: 3rpx;
+  background: #e0e0e0;
+  margin: 0 8rpx 22rpx;
+}
+
+.oc-dot-line.on {
+  background: var(--primary);
+}
+
+.oc-wait {
+  font-size: 22rpx;
+  color: #ffb300;
+  margin-top: 14rpx;
+}
+
+.oc-meta {
+  font-size: 24rpx;
+  color: #666;
+  margin-top: 12rpx;
+}
+
+.oc-note {
+  font-size: 24rpx;
+  color: #999;
+  margin-top: 6rpx;
+}
+
+.oc-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 16rpx;
+}
+
+.oc-btn {
+  font-size: 24rpx;
+  color: #666;
+  background: #f2f2f2;
+  border-radius: 24rpx;
+  padding: 8rpx 24rpx;
+  margin-left: 16rpx;
+  margin-top: 8rpx;
+}
+
+.oc-btn-edit {
+  color: var(--primary);
+  background: rgba(255, 107, 53, 0.1);
+}
+
+.oc-btn-danger {
+  color: #fff;
+  background: #fa5151;
+}
+
+.oc-btn-ghost {
+  color: #999;
+  background: transparent;
+  border: 1rpx solid #ddd;
+}
+
+.oc-btn-chef {
+  color: #fff;
+  background: var(--primary);
+}
+
+.grp-empty {
+  font-size: 24rpx;
+  color: #bbb;
+  text-align: center;
+  padding: 24rpx 0 12rpx;
+}
+
+/* ===== 菜品改动提示 ===== */
+.oc-changes {
+  margin: 14rpx 0 4rpx;
+  background: #fff7f1;
+  border-left: 6rpx solid #ff8c42;
+  border-radius: 8rpx;
+  padding: 12rpx 16rpx;
+}
+.oc-change {
+  font-size: 23rpx;
+  color: #d4691f;
+  line-height: 1.6;
+}
+.oc-mini-warn {
+  font-size: 21rpx;
+  color: #d4691f;
+  background: #fff3e8;
+  border-radius: 20rpx;
+  padding: 6rpx 14rpx;
+  margin-right: 12rpx;
+}
+
+/* ===== 消息中心 ===== */
+.msg-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #fff3ec;
+  border: 1rpx solid #ffd9c7;
+  border-radius: 14rpx;
+  padding: 20rpx 22rpx;
+  margin-bottom: 18rpx;
+}
+.msg-bar-text {
+  font-size: 26rpx;
+  color: #ff6b35;
+  font-weight: 600;
+}
+.msg-bar-arrow {
+  font-size: 32rpx;
+  color: #ff6b35;
+}
+/* 没有未读时也保留入口：用户要开微信提醒得进得来，不能只有「有消息」才显示 */
+.msg-bar-idle {
+  background: #f7f8fa;
+  border-color: #eceef2;
+}
+.msg-bar-idle .msg-bar-text {
+  color: #8a8f99;
+  font-weight: 400;
+}
+.msg-bar-idle .msg-bar-arrow {
+  color: #b9bec7;
+}
+.mask {
+  position: fixed;
+  left: 0; right: 0; top: 0; bottom: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 200;
+}
+.msg-popup {
+  position: fixed;
+  left: 32rpx;
+  right: 32rpx;
+  top: 50%;
+  transform: translateY(-50%);
+  background: #fff;
+  border-radius: 24rpx;
+  padding: 28rpx 26rpx 20rpx;
+  z-index: 210;
+  /* 固定高度：max-height 只限上限、不给 flex 分配空间，scroll-view 会撑开到内容高度，
+     最后几条就钻到底部按钮下面。改成确定高度后，滚动区才有可用的剩余空间。 */
+  height: 78vh;
+  max-height: 78vh;
+  box-sizing: border-box;
+  /* 竖向 flex：内容区可滚动、底部按钮永远留在弹层里，不会被内容顶出屏幕 */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.mp-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #333;
+  flex-shrink: 0;
+}
+.mp-scroll {
+  /* 父级高度确定后，height:0 + flex:1 才能把 scroll-view 真正限制在剩余空间里；
+     min-height:0 防止 flex 子项按内容撑开 */
+  flex: 1 1 0;
+  height: 0;
+  min-height: 0;
+  margin: 18rpx 0 0;
+}
+.mp-item {
+  border-bottom: 1rpx solid #f5f5f5;
+  padding: 18rpx 0;
+}
+.mp-item.unread {
+  background: #fffaf6;
+  border-radius: 10rpx;
+  padding: 18rpx 14rpx;
+}
+.mp-head {
+  display: flex;
+  align-items: center;
+}
+.mp-icon {
+  font-size: 26rpx;
+  margin-right: 10rpx;
+}
+.mp-t {
+  flex: 1;
+  font-size: 26rpx;
+  color: #333;
+  font-weight: 600;
+}
+.mp-time {
+  font-size: 20rpx;
+  color: #bbb;
+}
+.mp-body {
+  font-size: 23rpx;
+  color: #666;
+  line-height: 1.6;
+  margin-top: 8rpx;
+}
+.mp-empty {
+  text-align: center;
+  color: #bbb;
+  font-size: 24rpx;
+  padding: 60rpx 0;
+}
+/* 微信通知诊断 */
+/* 诊断折叠条：默认收起，点开才看，不长期占位置 */
+/* 本机订阅状态：ok/bad/idle 三色，一眼看出是「这台没授权」还是别的问题 */
+.mp-sub {
+  font-size: 23rpx;
+  line-height: 1.6;
+  border-radius: 12rpx;
+  padding: 14rpx 16rpx;
+  margin: 18rpx 0 4rpx;
+}
+.mp-sub-ok {
+  color: #0b8f52;
+  background: #eefaf2;
+}
+.mp-sub-bad {
+  color: #c2410c;
+  background: #fff4ec;
+}
+.mp-sub-idle {
+  color: #666;
+  background: #f7f8fa;
+}
+.mp-diag-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 18rpx;
+  padding: 16rpx 18rpx;
+  background: #f7f8fa;
+  border-radius: 12rpx;
+}
+.mp-diag-toggle-t {
+  font-size: 23rpx;
+  color: #666;
+}
+.mp-diag-toggle-a {
+  font-size: 22rpx;
+  color: #ff6b35;
+  flex-shrink: 0;
+  margin-left: 12rpx;
+}
+.mp-diag {
+  background: #f7f8fa;
+  border-radius: 14rpx;
+  padding: 16rpx 18rpx;
+  margin-top: 10rpx;
+}
+.mp-diag-row {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 8rpx;
+}
+.mp-diag-time {
+  font-size: 20rpx;
+  color: #aaa;
+  width: 72rpx;
+  flex-shrink: 0;
+}
+.mp-diag-text {
+  flex: 1;
+  font-size: 21rpx;
+  line-height: 1.5;
+  word-break: break-all;
+}
+.mp-diag-text.ok { color: #07a35a; }
+.mp-diag-text.bad { color: #d85a1a; }
+.mp-diag-note {
+  font-size: 20rpx;
+  color: #999;
+  line-height: 1.6;
+}
+
+.mp-ready {
+  text-align: center;
+  background: #fff5ee;
+  color: #d85a1a;
+  border: 1rpx solid #ffd4b8;
+  font-size: 25rpx;
+  border-radius: 40rpx;
+  padding: 16rpx 0;
+  margin-top: 16rpx;
+}
+.mp-ready-hint {
+  font-size: 20rpx;
+  color: #aaa;
+  line-height: 1.5;
+  text-align: center;
+  padding: 10rpx 8rpx 0;
+}
+/* 底部固定操作区：不再被上面的诊断内容挤出屏幕，也不透出下面的消息 */
+.mp-actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  margin-top: 14rpx;
+  padding-top: 16rpx;
+  background: #fff;
+  border-top: 1rpx solid #f2f3f5;
+}
+.mp-read {
+  flex: 1;
+  text-align: center;
+  background: #ff6b35;
+  color: #fff;
+  font-size: 27rpx;
+  border-radius: 40rpx;
+  padding: 18rpx 0;
+}
+.mp-close {
+  flex-shrink: 0;
+  text-align: center;
+  color: #666;
+  font-size: 26rpx;
+  background: #f2f3f5;
+  border-radius: 40rpx;
+  padding: 18rpx 34rpx;
+  margin-left: 16rpx;
+}

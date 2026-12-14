@@ -1,0 +1,13 @@
+{
+  "name": "order-demo-server",
+  "version": "1.0.0",
+  "description": "家庭点餐小程序自托管后端",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "ws": "^8.22.1"
+  }
+}
