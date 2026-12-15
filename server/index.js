@@ -17,6 +17,7 @@ app.use(express.json({ limit: '10mb' }));
 // 菜谱内容不在这里：作为菜品数据的 recipeIntro 字段存在 data.json 里，由用户在小程序里编辑。
 // recipe-library.js 只在「自动补全菜谱」时生成文本，结果会落库，运行时不读它。
 const recipeLib = require('./recipe-library.js');
+const recipeSupabase = require('./recipe-supabase.js');
 // 图片找源与相关性判定（与云函数同一份逻辑，改一处要 cp 另一处）
 const dishImg = require('./dish-image.js');
 
@@ -468,6 +469,8 @@ app.get('/api/menu', function (req, res) {
 app.put('/api/menu', function (req, res) {
   const data = readData();
   const uid = clean((req.body && req.body.uid) || '', 64);
+  const me = fam_member(data, uid);
+  if (me && me.roleType === 'guest') return res.status(403).json({ error: '访客不能改菜单' });
   const fid = fidOfUid(data, uid) || LEGACY_FID;
   const b = menuBucket(data, fid);
   b.menu = (req.body && req.body.menu) || [];
@@ -881,14 +884,18 @@ function searchRecipeSnippets(name) {
 
 // 常见菜用高质量模板；其它菜用搜索摘要整理。allowSnippets=false 只认模板（后台静默补全用）。
 function buildRecipeIntro(name, allowSnippets) {
-  const tpl = recipeLib.buildFromTemplate(name);
-  if (tpl) return Promise.resolve({ text: tpl, from: 'template' });
-  if (allowSnippets === false) return Promise.resolve({ text: '', from: '' });
-  return withTimeout(searchRecipeSnippets(name), 5500, []).then(function (lines) {
-    // 摘要跟菜名不相关就别拼了：宁可空着让用户手动填，也不塞一篇看似通顺的垃圾
-    if (!recipeLib.linesRelated(name, lines)) return { text: '', from: '' };
-    const text = recipeLib.buildFromLines(name, lines);
-    return recipeLib.qualityOK(text) ? { text: text, from: 'search' } : { text: '', from: '' };
+  // 0) 自建 Supabase 菜谱库优先：用户自己的数据最准（没配环境变量时立刻跳过，不拖慢）
+  return recipeSupabase.query(name, { timeoutMs: 4000 }).then(function (sb) {
+    if (sb && sb.text) return { text: sb.text, from: 'supabase' };
+    const tpl = recipeLib.buildFromTemplate(name);
+    if (tpl) return { text: tpl, from: 'template' };
+    if (allowSnippets === false) return { text: '', from: '' };
+    return withTimeout(searchRecipeSnippets(name), 5500, []).then(function (lines) {
+      // 摘要跟菜名不相关就别拼了：宁可空着让用户手动填，也不塞一篇看似通顺的垃圾
+      if (!recipeLib.linesRelated(name, lines)) return { text: '', from: '' };
+      const text = recipeLib.buildFromLines(name, lines);
+      return recipeLib.qualityOK(text) ? { text: text, from: 'search' } : { text: '', from: '' };
+    });
   });
 }
 
@@ -951,6 +958,46 @@ function searchRecipeUrl(name) {
     return pick;
   }).catch(function () { return ''; });
 }
+
+// 菜谱数据库（Supabase 自建库）：列表/搜索/筛选 + 筛选项 + 按 id 看做法（只读，key 只在服务端）
+app.get('/api/recipe-db/list', function (req, res) {
+  const keyword = clean(req.query.keyword, 20);
+  const cuisine = clean(req.query.cuisine, 20);
+  const book = clean(req.query.book, 60);
+  const category = clean(req.query.category, 20);
+  const limit = Number(req.query.limit) || 30;
+  const offset = Number(req.query.offset) || 0;
+  recipeSupabase.list({
+    keyword: keyword, cuisine: cuisine, book: book, category: category,
+    limit: limit, offset: offset
+  }).then(function (r) {
+    res.json(r);
+  }).catch(function () {
+    res.status(502).json({ error: '菜谱库暂时不可用' });
+  });
+});
+
+app.get('/api/recipe-db/facets', function (req, res) {
+  recipeSupabase.facets({ timeoutMs: 6000 }).then(function (f) {
+    res.json(f);
+  }).catch(function () {
+    res.status(502).json({ error: '菜谱库暂时不可用' });
+  });
+});
+
+app.get('/api/recipe-db/detail', function (req, res) {
+  const id = clean(req.query.id, 60);
+  if (!id) return res.status(400).json({ error: '缺少菜谱 id' });
+  recipeSupabase.get(id).then(function (d) {
+    if (!d || !d.text) return res.status(404).json({ error: '这道菜暂时没有做法内容' });
+    res.json({
+      id: d.id, name: d.name, book: d.book, cuisine: d.cuisine || '',
+      category: d.category || '', intro: d.intro || '', page: d.page, text: d.text
+    });
+  }).catch(function () {
+    res.status(502).json({ error: '菜谱库暂时不可用' });
+  });
+});
 
 // 自动完善：并发抓「多张候选图 + 简介 + 菜谱内容」。
 // 绝不返回 recipeUrl —— 有链接就会把菜变成「外部做法」。
@@ -1119,6 +1166,7 @@ app.post('/api/family/chef', function (req, res) {
   const data = readData();
   const me = fam_member(data, uid);
   if (!me || !me.nick) return res.status(400).json({ error: '先在「设置」里填一下你的称呼' });
+  if (me.roleType === 'guest') return res.status(403).json({ error: '访客不能下厨' });
   const bucket = bucketOf(data, memberFid(me));
   // 抢占语义：今天已有人掌勺就不许覆盖，改走「抢厨」申请接管。
   // 原来是无条件写 bucket.chef，两个账号先后点，后者会把前者无声顶掉。
@@ -1633,6 +1681,57 @@ function dissolveFamilyData(data, fid) {
   }
 }
 
+// 家庭主管理家人：改称呼 / 角色（本人也能改自己）
+app.post('/api/family/member/rename', function (req, res) {
+  const body = req.body || {};
+  const uid = clean(body.uid, 64);
+  const data = readData();
+  const me = fam_member(data, uid);
+  if (!me) throw new Error('你还没有加入家庭');
+  const fid = memberFid(me);
+  const target = clean(body.openid, 64);
+  if (!target) throw new Error('没选中要改的家人');
+  const isSelf = target === uid;
+  if (!isSelf && ownerUidOf(data, fid) !== uid) throw new Error('只有家庭主可以改别人的称呼');
+  const m = familyMembers(data, fid).filter(function (x) { return x.uid === target; })[0];
+  if (!m) throw new Error('这位家人已经不在家庭里了');
+  const nick = clean(body.nick, 12);
+  if (!nick) throw new Error('称呼不能为空');
+  const role = clean(body.role, 12);
+  m.nick = nick;
+  m.role = role;
+  // 改的是今日厨师：房态里的厨师昵称也一起改
+  const bucket = bucketOf(data, fid);
+  if (bucket.chef && bucket.chef.uid === target) bucket.chef.nick = nick;
+  writeData(data);
+  res.json({ ok: true, data: familyState(data, uid) });
+});
+
+// 家庭主把某位家人移出家庭（不能移除自己，退出请用「离开家庭」）
+app.post('/api/family/member/remove', function (req, res) {
+  const body = req.body || {};
+  const uid = clean(body.uid, 64);
+  const data = readData();
+  const me = fam_member(data, uid);
+  if (!me) throw new Error('你还没有加入家庭');
+  const fid = memberFid(me);
+  const target = clean(body.openid, 64);
+  if (!target) throw new Error('没选中要移除的家人');
+  if (target === uid) throw new Error('不能移除自己，想退出请用「离开家庭」');
+  if (ownerUidOf(data, fid) !== uid) throw new Error('只有家庭主可以移除家人');
+  const fam = ensureFamily(data);
+  const m = familyMembers(data, fid).filter(function (x) { return x.uid === target; })[0];
+  if (!m) throw new Error('这位家人已经不在家庭里了');
+  fam.members = fam.members.filter(function (x) { return !(x.uid === target && memberFid(x) === fid); });
+  const bucket = bucketOf(data, fid);
+  if (bucket.chef && bucket.chef.uid === target) bucket.chef = null;
+  if (Array.isArray(bucket.chefRequests)) {
+    bucket.chefRequests = bucket.chefRequests.filter(function (r) { return r.uid !== target; });
+  }
+  writeData(data);
+  res.json({ ok: true, data: familyState(data, uid) });
+});
+
 // 离开家庭（家庭主可指定继任，没指定就随机选一位）
 app.post('/api/family/leave', function (req, res) {
   const body = req.body || {};
@@ -1688,12 +1787,21 @@ app.post('/api/menu/backfill', function (req, res) {
   const body = req.body || {};
   const uid = clean(body.uid, 64);
   const data = readData();
+  const me = fam_member(data, uid);
+  if (me && me.roleType === 'guest') return res.status(403).json({ error: '访客不能补全菜单' });
   const fid = fidOfUid(data, uid) || LEGACY_FID;
   const b = menuBucket(data, fid);
   const need = (b.menu || []).filter(function (d) {
     return d && (!d.image || !(d.recipeIntro || '').trim());
   });
   if (!need.length) return res.json({ ok: true, data: { filled: 0, recipes: 0, remaining: 0 } });
+  // 服务端节流：5 分钟内只跑一次，避免被反复直调刷爆外部请求（前端节流可绕过）
+  const BACKFILL_GAP_MS = 5 * 60 * 1000;
+  if (b.backfillAt && (Date.now() - b.backfillAt) < BACKFILL_GAP_MS) {
+    return res.json({ ok: true, data: { filled: 0, recipes: 0, remaining: 0, throttled: true } });
+  }
+  b.backfillAt = Date.now();
+  writeData(data); // 先落节流戳，补全失败也不会被高频重试
   const batch = need.slice(0, 2);
   let filled = 0;
   let recipes = 0;

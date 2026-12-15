@@ -54,6 +54,12 @@ Page({
     recipeView: { name: '', kind: 'none', kindLabel: '', lines: [], url: '', showLink: false, isFallback: false }
   },
 
+  // 家人分享的邀请卡片进来：路径带 ?invite=邀请码，稍后弹出「加入家庭」并预填
+  onLoad: function (options) {
+    var code = (options && options.invite) ? String(options.invite) : '';
+    this._invite = code.trim().toUpperCase();
+  },
+
   onShow: function () {
     var self = this;
     this._visible = true;
@@ -235,6 +241,12 @@ Page({
       var nick = st && st.me && st.me.nick;
       if (nick && !self.data.who) patch.who = nick;
       self.setData(patch);
+      // 分享邀请进来自动弹「凭邀请码加入」，已经加入家庭的话就不打扰
+      if (self._invite && st && !st.family) {
+        var inviteCode = self._invite;
+        self._invite = '';
+        self.setData({ showRolePopup: true, popupMode: 'join', popupInvite: inviteCode, popupRole: 'family' });
+      }
     }, function () {
       self.setData({ familyLine: '家人功能未连接 · 点这里看怎么开', chefIsMe: false, canClaimChef: false });
     });

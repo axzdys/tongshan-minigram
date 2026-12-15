@@ -21,37 +21,7 @@
       <view class="poke-ok" bindtap="readPokes">知道了</view>
     </view>
 
-    <!-- 今日厨师 -->
-    <view class="card chef-card">
-      <view class="chef-head">
-        <text class="chef-emoji">{{chef ? '👨‍🍳' : '🍳'}}</text>
-        <view class="chef-info">
-          <view class="chef-name">{{chef ? ('今天 ' + chef.nick + ' 下厨') : '今天还没人下厨'}}</view>
-          <view class="chef-sub">{{chef ? (chef.isMe ? '辛苦啦，家里人点单会来找你' : '想吃什么，戳 TA 一下') : '谁有空，点一下「今天我下厨」'}}</view>
-        </view>
-      </view>
-
-      <!-- 我是厨师：处理别人的抢厨申请 -->
-      <block wx:if="{{chef && chef.isMe && chefRequests.length > 0}}">
-        <view class="req-title">有人想接管下厨</view>
-        <view wx:for="{{chefRequests}}" wx:key="openid" class="req-item">
-          <text class="req-nick">{{item.nick}}</text>
-          <view class="req-actions">
-            <view class="req-btn req-approve" data-openid="{{item.openid}}" data-nick="{{item.nick}}" bindtap="approveRequest" hover-class="btn-hover">同意让出</view>
-            <view class="req-btn req-reject" data-openid="{{item.openid}}" bindtap="rejectRequest" hover-class="btn-hover">拒绝</view>
-          </view>
-        </view>
-      </block>
-
-      <view wx:if="{{!chef && me.roleType !== 'guest'}}" class="chef-btn" bindtap="claimChef">今天我下厨</view>
-      <block wx:elif="{{chef.isMe}}">
-        <view class="chef-btn chef-btn-ghost" bindtap="cancelChef">取消我下厨</view>
-      </block>
-      <block wx:else>
-        <view wx:if="{{meRequested}}" class="chef-btn chef-btn-ghost">已申请接管，等 TA 同意</view>
-        <view wx:elif="{{canRequestChef && me.roleType !== 'guest'}}" class="chef-btn chef-btn-rob" bindtap="requestChef">抢厨（申请接管）</view>
-      </block>
-    </view>
+    <!-- 今日厨师（「今天我下厨」「抢厨」等已移到「备餐」页） -->
 
     <!-- 家庭管理：家庭名 / 邀请码；离开、解散折叠在三角里 -->
     <view class="card fm-card">
@@ -88,11 +58,11 @@
       </view>
     </view>
 
-    <!-- 家人列表 -->
+    <!-- 家人列表：家庭主可改名 / 移除，右上角可分享邀请家人 -->
     <view class="card">
       <view class="card-head">
         <text class="card-title">家人（{{members.length}}）</text>
-        <text class="card-sub">点「戳一戳」叫 TA</text>
+        <button wx:if="{{familyCode}}" class="invite-btn" open-type="share" hover-class="btn-hover">📤 邀请家人</button>
       </view>
 
       <view wx:if="{{members.length === 0}}" class="block-empty">还没有人填身份，去「设置 → 我是谁」填一下</view>
@@ -102,11 +72,14 @@
         <view wx:elif="{{item.avatarType === 'emoji'}}" class="avatar avatar-emoji">{{item.avatarValue}}</view>
         <view wx:else class="avatar">{{item.initial}}</view>
         <view class="member-info">
-          <view class="member-name">{{item.nick}}<text wx:if="{{item.isMe}}" class="me-tag">我</text></view>
+          <view class="member-name">{{item.nick}}<text wx:if="{{item.isMe}}" class="me-tag">我</text><text wx:if="{{item.isOwner}}" class="fm-owner">家庭主</text></view>
           <view class="member-role">{{item.role || '家人'}}</view>
         </view>
-        <view wx:if="{{!item.isMe}}" class="poke-btn" data-openid="{{item.openid}}" data-nick="{{item.nick}}" bindtap="pokeMember" hover-class="btn-hover">戳一戳</view>
-        <view wx:else class="poke-btn poke-btn-off">自己</view>
+        <view wx:if="{{isOwner && !item.isMe}}" class="member-ops">
+          <view class="m-op" data-openid="{{item.openid}}" data-nick="{{item.nick}}" data-role="{{item.role}}" bindtap="openRename" hover-class="btn-hover">改名</view>
+          <view class="m-op m-op-danger" data-openid="{{item.openid}}" data-nick="{{item.nick}}" bindtap="removeMember" hover-class="btn-hover">移除</view>
+        </view>
+        <view wx:elif="{{item.isMe}}" class="m-op" bindtap="goProfile" hover-class="btn-hover">改我</view>
       </view>
     </view>
 
@@ -130,5 +103,21 @@
     </scroll-view>
     <view class="tp-primary" bindtap="confirmSuccessor" hover-class="btn-hover">确定，选择此成员</view>
     <view class="tp-cancel" bindtap="closeTransfer">取消</view>
+  </view>
+
+  <!-- 改家人称呼 / 角色（家庭主） -->
+  <view class="mask" wx:if="{{showRename}}" bindtap="closeRename"></view>
+  <view class="rename-popup" wx:if="{{showRename}}">
+    <view class="rn-title">改「{{renameOldNick}}」的称呼</view>
+    <view class="rn-label">称呼</view>
+    <input class="rn-input" placeholder="例如：妈妈 / 小胖" maxlength="12" value="{{renameNick}}" bindinput="onRenameNick" />
+    <view class="rn-label">家庭角色（可不填）</view>
+    <view class="rn-roles">
+      <view wx:for="{{renameRoles}}" wx:key="*this" class="rn-role {{renameRole === item ? 'rn-role-on' : ''}}" data-role="{{item}}" bindtap="onRenameRole" hover-class="btn-hover">{{item}}</view>
+    </view>
+    <view class="rn-actions">
+      <view class="rn-cancel" bindtap="closeRename" hover-class="btn-hover">取消</view>
+      <view class="rn-save" bindtap="saveRename" hover-class="btn-hover">保存</view>
+    </view>
   </view>
 </view>

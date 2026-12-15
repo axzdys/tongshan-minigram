@@ -15,6 +15,14 @@ Page({
     chef: null,
     chefIsMe: false,
     canManage: false,
+    // 今日厨师操作（从「家庭管理」移到备餐）+ 家人头像戳一戳
+    famMe: null,
+    famChef: null,
+    chefRequests: [],
+    canRequestChef: false,
+    meRequested: false,
+    hasProfile: false,
+    pokeMembers: [],
     dishes: [],
     members: [],
     count: 0,
@@ -57,10 +65,14 @@ Page({
 
   onShow: function () {
     this.load();
+    this.loadState();
     // 停留在本页也自动更新进度/订单：只轮询一个轻量接口，状态真变了才拉全量
     if (!this._live) {
       var self = this;
-      this._live = cloud.watchLive(function () { self.load({ live: true }); });
+      this._live = cloud.watchLive(function () {
+        self.load({ live: true });
+        self.loadState();
+      });
     }
     this._live.start();
   },
@@ -69,6 +81,186 @@ Page({
   onUnload: function () {
     if (this._live) this._live.destroy();
     clearTimeout(this._qtyTimer);
+  },
+
+  // 厨师身份 + 家人列表（戳一戳用）：走读缓存，只在需要时刷新
+  loadState: function () {
+    var self = this;
+    return cloud.refresh(function () { return cloud.call('getState'); }, 'getState', function (st) {
+      self.applyState(st);
+    }, function () {});
+  },
+
+  applyState: function (st) {
+    if (!st) return;
+    var members = (st.members || []).map(function (m) {
+      var av = store.parseAvatar(m.avatarUrl);
+      return Object.assign({}, m, {
+        initial: (m.nick || '?').slice(0, 1),
+        avatarType: av.type,
+        avatarValue: av.value
+      });
+    });
+    this.setData({
+      famMe: st.me || null,
+      famChef: st.chef || null,
+      chefRequests: st.chefRequests || [],
+      canRequestChef: !!st.canRequestChef,
+      meRequested: !!st.meRequested,
+      hasProfile: !!st.hasProfile,
+      // 戳一戳只列其他家人，自己不用戳
+      pokeMembers: members.filter(function (m) { return !m.isMe; })
+    });
+  },
+
+  // ===== 今日厨师（原来在家庭管理页，移到这里） =====
+  claimChef: function () {
+    if (!this.data.hasProfile) {
+      wx.showToast({ title: '先在「设置 → 我是谁」里填一下身份', icon: 'none' });
+      return;
+    }
+    if (this.data.famMe && this.data.famMe.roleType === 'guest') {
+      wx.showToast({ title: '访客不能当厨师，请在「设置 → 我是谁」里改成家庭成员', icon: 'none' });
+      return;
+    }
+    var self = this;
+    // 订阅授权必须在点击同步流程里发起，放异步回调里微信会拒绝
+    cloud.requestSubscribe();
+    wx.showLoading({ title: '设置中' });
+    cloud.call('setChef').then(function () {
+      wx.hideLoading();
+      cloud.invalidate('getState');
+      cloud.invalidate('getKitchen');
+      self.loadState();
+      self.load(true);
+      wx.showToast({ title: '今天你掌勺', icon: 'none' });
+    }).catch(function (err) {
+      wx.hideLoading();
+      cloud.invalidate('getState');
+      self.loadState();
+      var msg = (err && err.message) || '设置失败';
+      if (/已经在做|抢厨|接管/.test(msg)) {
+        // 今天已经有人下厨：一键申请接管，不硬抢
+        wx.showModal({
+          title: '今天已经有人下厨',
+          content: msg,
+          confirmText: '申请接管',
+          cancelText: '算了',
+          confirmColor: '#ff6b35',
+          success: function (r) { if (r.confirm) self.requestChef(); }
+        });
+      } else {
+        wx.showToast({ title: msg, icon: 'none' });
+      }
+    });
+  },
+
+  cancelChef: function () {
+    var self = this;
+    cloud.call('clearChef').then(function () {
+      cloud.invalidate('getState');
+      cloud.invalidate('getKitchen');
+      self.loadState();
+      self.load(true);
+      wx.showToast({ title: '已取消', icon: 'none' });
+    }).catch(function (err) {
+      wx.showToast({ title: (err && err.message) || '取消失败', icon: 'none' });
+    });
+  },
+
+  // 抢厨：申请接管今天的厨师位置
+  requestChef: function () {
+    if (!this.data.hasProfile) {
+      wx.showToast({ title: '先在「设置 → 我是谁」里填一下身份', icon: 'none' });
+      return;
+    }
+    if (this.data.famMe && this.data.famMe.roleType === 'guest') {
+      wx.showToast({ title: '访客不能抢厨，请在「设置 → 我是谁」里改成家庭成员', icon: 'none' });
+      return;
+    }
+    var self = this;
+    wx.showLoading({ title: '申请中' });
+    cloud.call('requestChef').then(function () {
+      wx.hideLoading();
+      cloud.invalidate('getState');
+      self.loadState();
+      wx.showToast({ title: '已申请，等 TA 同意', icon: 'none' });
+    }).catch(function (err) {
+      wx.hideLoading();
+      // 失败多半是状态已变（别人抢先当上厨师 / 已经有人接过），重拉一次纠正界面
+      cloud.invalidate('getState');
+      self.loadState();
+      wx.showToast({ title: (err && err.message) || '申请失败', icon: 'none' });
+    });
+  },
+
+  // 厨师同意让出：把位置转给申请人
+  approveRequest: function (e) {
+    var openid = e.currentTarget.dataset.openid;
+    var nick = e.currentTarget.dataset.nick;
+    var self = this;
+    wx.showModal({
+      title: '同意让出下厨',
+      content: '把今天下厨的位置交给「' + nick + '」？',
+      confirmText: '同意让出',
+      success: function (res) {
+        if (!res.confirm) return;
+        wx.showLoading({ title: '处理中' });
+        cloud.call('approveChefRequest', { openid: openid }).then(function () {
+          wx.hideLoading();
+          cloud.invalidate('getState');
+          cloud.invalidate('getKitchen');
+          self.loadState();
+          self.load(true);
+          wx.showToast({ title: '已交给 ' + nick, icon: 'none' });
+        }).catch(function (err) {
+          wx.hideLoading();
+          cloud.invalidate('getState');
+          self.loadState();
+          wx.showToast({ title: (err && err.message) || '操作失败', icon: 'none' });
+        });
+      }
+    });
+  },
+
+  // 厨师拒绝抢厨申请
+  rejectRequest: function (e) {
+    var openid = e.currentTarget.dataset.openid;
+    var self = this;
+    wx.showLoading({ title: '处理中' });
+    cloud.call('rejectChefRequest', { openid: openid }).then(function () {
+      wx.hideLoading();
+      cloud.invalidate('getState');
+      self.loadState();
+      wx.showToast({ title: '已拒绝', icon: 'none' });
+    }).catch(function (err) {
+      wx.hideLoading();
+      cloud.invalidate('getState');
+      self.loadState();
+      wx.showToast({ title: (err && err.message) || '操作失败', icon: 'none' });
+    });
+  },
+
+  // 戳一戳家人：点家人头像 → 选一句话 → 发给对方
+  pokeMember: function (e) {
+    var openid = e.currentTarget.dataset.openid;
+    var nick = e.currentTarget.dataset.nick;
+    if (!this.data.hasProfile) {
+      wx.showToast({ title: '先在「设置 → 我是谁」里填一下身份', icon: 'none' });
+      return;
+    }
+    var items = ['想让你做饭', '今天吃什么', '该买菜啦', '夸夸你今天的菜'];
+    wx.showActionSheet({
+      itemList: items,
+      success: function (res) {
+        var text = items[res.tapIndex];
+        cloud.call('poke', { toOpenid: openid, text: text }).then(function () {
+          wx.showToast({ title: '已戳 ' + (nick || 'TA'), icon: 'none' });
+        }).catch(function (err) {
+          wx.showToast({ title: (err && err.message) || '发送失败', icon: 'none' });
+        });
+      }
+    });
   },
 
   load: function (opts) {

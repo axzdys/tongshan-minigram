@@ -8,6 +8,7 @@ const db = cloud.database();
 // 菜谱内容不在这里：作为菜品数据的 recipeIntro 字段存在数据库里，由用户在小程序里编辑。
 // recipe-library.js 只是「自动补全菜谱」时生成文本的临时工具，结果会落库，运行时不读它。
 const recipeLib = require('./recipe-library.js');
+const recipeSupabase = require('./recipe-supabase.js');
 // 图片找源与相关性判定（标题打分 + 图片本体校验），和自托管共用同一份逻辑
 const dishImg = require('./dish-image.js');
 
@@ -764,6 +765,9 @@ function searchRecipeSnippets(name) {
 // 生成菜谱文本：常见菜用高质量模板；其它菜用搜索摘要整理，实在不行就留空（不塞垃圾）。
 // allowSnippets=false 只接受模板（后台静默补全用，避免悄悄写进不靠谱的内容）。
 async function buildRecipeIntro(name, allowSnippets) {
+  // 0) 自建 Supabase 菜谱库优先：用户自己的数据最准（没配环境变量时立刻跳过，不拖慢）
+  const sb = await recipeSupabase.query(name, { timeoutMs: 4000 });
+  if (sb && sb.text) return { text: sb.text, from: 'supabase' };
   const tpl = recipeLib.buildFromTemplate(name);
   if (tpl) return { text: tpl, from: 'template' };
   if (allowSnippets === false) return { text: '', from: '' };
@@ -1097,12 +1101,64 @@ exports.main = async function (event) {
       return { ok: true, data: await buildState(OPENID) };
     }
 
+    // ===== 家庭主管理家人：改称呼 / 角色（本人也能改自己） =====
+    if (action === 'renameMember') {
+      if (!FID) throw new Error('你还没有加入家庭');
+      const target = text(event.openid, 64);
+      if (!target) throw new Error('没选中要改的家人');
+      const famDoc = await ensureFamilyDoc(FID);
+      const isSelf = target === OPENID;
+      if (!isSelf && (!famDoc || famDoc.ownerOpenid !== OPENID)) throw new Error('只有家庭主可以改别人的称呼');
+      const all = await familyMembers(FID);
+      const m = all.filter(function (x) { return x._openid === target; })[0];
+      if (!m) throw new Error('这位家人已经不在家庭里了');
+      const nick = text(event.nick, 12);
+      if (!nick) throw new Error('称呼不能为空');
+      const role = text(event.role, 12);
+      await db.collection(C_MEMBERS).doc(m._id).update({ data: { nick: nick, role: role, updatedAt: Date.now() } });
+      // 改的是今日厨师：房态里的厨师昵称也一起改，备餐页顶部才跟着变
+      const state = await getStateDoc(FID);
+      if (state && state.chefOpenid === target) {
+        await db.collection(C_STATE).doc(FID).update({ data: { chefNick: nick } });
+      }
+      return { ok: true, data: await buildState(OPENID) };
+    }
+
+    // ===== 家庭主把某位家人移出家庭（不能移除自己，退出请用「离开家庭」） =====
+    if (action === 'removeMember') {
+      if (!FID) throw new Error('你还没有加入家庭');
+      const target = text(event.openid, 64);
+      if (!target) throw new Error('没选中要移除的家人');
+      if (target === OPENID) throw new Error('不能移除自己，想退出请用「离开家庭」');
+      const famDoc = await ensureFamilyDoc(FID);
+      if (!famDoc || famDoc.ownerOpenid !== OPENID) throw new Error('只有家庭主可以移除家人');
+      const all = await familyMembers(FID);
+      const m = all.filter(function (x) { return x._openid === target; })[0];
+      if (!m) throw new Error('这位家人已经不在家庭里了');
+      await db.collection(C_MEMBERS).doc(m._id).remove();
+      const state = await getStateDoc(FID);
+      if (state) {
+        const patch = {};
+        // 被移除的是今日厨师：清厨师位，不然备餐页会一直显示一个不在家庭的人
+        if (state.chefOpenid === target) { patch.chefOpenid = ''; patch.chefNick = ''; }
+        // 待处理的抢厨申请里也清掉这个人
+        const reqs = (state.chefRequests || []).filter(function (r) { return r.openid !== target; });
+        if (reqs.length !== (state.chefRequests || []).length) patch.chefRequests = reqs;
+        if (Object.keys(patch).length) {
+          await db.collection(C_STATE).doc(FID).update({ data: Object.assign(patch, { updatedAt: Date.now() }) });
+        }
+      }
+      return { ok: true, data: await buildState(OPENID) };
+    }
+
     // 我今天下厨
     // 这里是「抢占」语义，不是「覆盖」：已有人掌勺时必须拒绝，改走「抢厨」流程。
     // 原实现无条件覆盖 chefOpenid，两个账号先后点就是后者把前者无声顶掉。
     if (action === 'setChef') {
       const me = await getMember(OPENID);
       if (!me || !me.nick) throw new Error('先在「家人」页填一下你的称呼');
+      // 访客只能看/加购物车，不能当厨师（否则 requireChef 会把确认订单/推进进度/改今日菜全放行）
+      if (me.roleType === 'guest') throw new Error('访客不能下厨');
       const today = todayStr();
       const patch = {
         chefOpenid: OPENID,
@@ -1223,6 +1279,8 @@ exports.main = async function (event) {
         if (!menu[i] || !menu[i].id || !menu[i].name) throw new Error('有菜品缺少 id 或 菜名');
       }
       const me = await getMember(OPENID);
+      // 菜单是全家的共享数据，访客不能整份覆盖（前端只隐藏入口，不等于拦住）
+      if (me && me.roleType === 'guest') throw new Error('访客不能改菜单');
       const patch = {
         menu: menu,
         categories: categories,
@@ -2075,6 +2133,37 @@ exports.main = async function (event) {
       return { ok: true, data: { name: meta.title.slice(0, 20), image: image, intro: (meta.intro || '').slice(0, 200), url: url } };
     }
 
+    // ===== 菜谱数据库（Supabase 自建库）：列表/搜索 + 按 id 看做法 =====
+    // 只读；key 只在云函数环境变量里，前端拿不到。
+    if (action === 'listRecipeDb') {
+      const r = await recipeSupabase.list({
+        keyword: text(event.keyword, 20),
+        cuisine: text(event.cuisine, 20),
+        book: text(event.book, 60),
+        category: text(event.category, 20),
+        limit: Number(event.limit) || 30,
+        offset: Number(event.offset) || 0
+      });
+      return { ok: true, data: r };
+    }
+    if (action === 'getRecipeDbFacets') {
+      const f = await recipeSupabase.facets({ timeoutMs: 6000 });
+      return { ok: true, data: f };
+    }
+    if (action === 'getRecipeDb') {
+      const id = text(event.id, 60);
+      if (!id) throw new Error('没选要看的菜');
+      const d = await recipeSupabase.get(id, { timeoutMs: 6000 });
+      if (!d || !d.text) throw new Error('这道菜暂时没有做法内容');
+      return {
+        ok: true,
+        data: {
+          id: d.id, name: d.name, book: d.book, cuisine: d.cuisine || '',
+          category: d.category || '', intro: d.intro || '', page: d.page, text: d.text
+        }
+      };
+    }
+
     // ===== 自动完善菜品：一次拿多张候选图 + 简介 + 菜谱内容（填个名字一键补全） =====
     if (action === 'enrichDish') {
       const name = text(event.name, 20);
@@ -2113,12 +2202,23 @@ exports.main = async function (event) {
     // 只写模板级的高质量菜谱，不用搜索摘要兜底，避免悄悄塞进不靠谱的内容。
     // 绝不覆盖用户已经写过的 recipeIntro / 已经挑好的图。
     if (action === 'backfillMenuImages') {
+      const me = await getMember(OPENID);
+      // 补全会联网搜图/抓菜谱并上传云存储，访客不能触发
+      if (me && me.roleType === 'guest') throw new Error('访客不能补全菜单');
       const doc = await getMenuDoc(FID);
       const menu = (doc && doc.menu) || [];
       const need = menu.filter(function (d) {
         return d && (!d.image || !(d.recipeIntro || '').trim());
       });
       if (!need.length) return { ok: true, data: { filled: 0, recipes: 0, remaining: 0 } };
+      // 服务端节流：5 分钟内只跑一次，避免被反复直调刷爆云函数/外部请求（前端节流可绕过）
+      const BACKFILL_GAP_MS = 5 * 60 * 1000;
+      if (doc && doc.backfillAt && (Date.now() - doc.backfillAt) < BACKFILL_GAP_MS) {
+        return { ok: true, data: { filled: 0, recipes: 0, remaining: 0, throttled: true } };
+      }
+      try {
+        if (doc) await db.collection(C_MENU).doc(doc._id).update({ data: { backfillAt: Date.now() } });
+      } catch (e) { /* 写节流戳失败不阻塞补全 */ }
       const batch = need.slice(0, 2);
       let filled = 0;
       let recipes = 0;

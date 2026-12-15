@@ -1,0 +1,102 @@
+<view class="page">
+  <view class="hero">
+    <view class="hero-title">菜谱数据库</view>
+    <view class="hero-sub">{{total ? ('共 ' + total + ' 道 · 点开看做法，可加到自家菜单') : '川菜菜谱库 · 点开看做法，可加到自家菜单'}}</view>
+  </view>
+
+  <view class="search-bar">
+    <input class="search-input" placeholder="搜菜名，如：回锅肉 / 豆腐" confirm-type="search" value="{{keyword}}" bindinput="onKeyword" bindconfirm="doSearch" />
+    <view wx:if="{{keyword}}" class="search-clear" bindtap="clearKeyword">✕</view>
+    <view class="search-btn" bindtap="doSearch">搜索</view>
+  </view>
+
+  <!-- 筛选：菜系 / 书 / 分类（选项来自菜谱库 distinct 值） -->
+  <view class="filter-row">
+    <picker class="filter-item" mode="selector" range="{{cuisineOpts}}" value="{{cuisineIdx}}" bindchange="onCuisineChange">
+      <view class="filter-pill {{cuisineIdx > 0 ? 'filter-pill-on' : ''}}">
+        <text class="filter-label">菜系</text>
+        <view class="filter-val-row">
+          <text class="filter-val">{{cuisineIdx > 0 ? cuisineOpts[cuisineIdx] : '全部'}}</text>
+          <text class="filter-arrow">▾</text>
+        </view>
+      </view>
+    </picker>
+    <picker class="filter-item" mode="selector" range="{{bookOpts}}" value="{{bookIdx}}" bindchange="onBookChange">
+      <view class="filter-pill {{bookIdx > 0 ? 'filter-pill-on' : ''}}">
+        <text class="filter-label">书</text>
+        <view class="filter-val-row">
+          <text class="filter-val">{{bookIdx > 0 ? bookOpts[bookIdx] : '全部'}}</text>
+          <text class="filter-arrow">▾</text>
+        </view>
+      </view>
+    </picker>
+    <picker class="filter-item" mode="selector" range="{{categoryOpts}}" value="{{categoryIdx}}" bindchange="onCategoryChange">
+      <view class="filter-pill {{categoryIdx > 0 ? 'filter-pill-on' : ''}}">
+        <text class="filter-label">分类</text>
+        <view class="filter-val-row">
+          <text class="filter-val">{{categoryIdx > 0 ? categoryOpts[categoryIdx] : '全部'}}</text>
+          <text class="filter-arrow">▾</text>
+        </view>
+      </view>
+    </picker>
+  </view>
+  <view wx:if="{{showReset}}" class="filter-reset-row">
+    <text>筛选结果共 {{total}} 道</text>
+    <text class="filter-reset" bindtap="resetFilters">重置筛选</text>
+  </view>
+
+  <view wx:if="{{error}}" class="state-box">
+    <view class="state-msg">{{error}}</view>
+    <view class="state-retry" bindtap="retry">重试</view>
+  </view>
+
+  <view wx:elif="{{loading}}" class="state-box">加载菜谱库中…</view>
+
+  <block wx:else>
+    <view wx:if="{{items.length === 0}}" class="state-box">没有符合条件的菜，换个关键词或筛选试试</view>
+
+    <view wx:for="{{items}}" wx:key="id" class="dish-row" data-id="{{item.id}}" bindtap="openDetail" hover-class="row-hover">
+      <view class="dish-emoji">🍲</view>
+      <view class="dish-main">
+        <view class="dish-name-row">
+          <view class="dish-name">{{item.name}}</view>
+          <text wx:if="{{item.category}}" class="dish-tag">{{item.category}}</text>
+        </view>
+        <view class="dish-sub">{{item.book}}{{item.page ? ' · 第' + item.page + '页' : ''}}</view>
+      </view>
+      <view class="dish-go">看做法 ›</view>
+    </view>
+
+    <view wx:if="{{loadingMore}}" class="more-tip">加载中…</view>
+    <view wx:elif="{{hasMore}}" class="more-tip" bindtap="loadMore">上拉或点这里加载更多</view>
+    <view wx:elif="{{items.length > 0}}" class="more-tip">到底了</view>
+  </block>
+
+  <!-- 看做法 + 加到我的菜单 -->
+  <view class="mask" wx:if="{{showRecipe}}" bindtap="closeRecipe"></view>
+  <view class="recipe-popup" wx:if="{{showRecipe}}" catchtap="noop">
+    <view class="rp-head">
+      <view class="rp-title">{{recipeView.name}}</view>
+      <view class="rp-from" wx:if="{{detail}}">{{detail.cuisine ? detail.cuisine + ' · ' : ''}}{{detail.book}}{{detail.page ? ' · 第' + detail.page + '页' : ''}}{{detail.category ? ' · ' + detail.category : ''}}</view>
+    </view>
+
+    <scroll-view class="rp-scroll" scroll-y="true">
+      <view wx:if="{{detail && detail.intro}}" class="rp-intro">{{detail.intro}}</view>
+      <view wx:for="{{recipeView.lines}}" wx:key="id" class="rp-line rp-line-{{item.type}}">
+        <text wx:if="{{item.type === 'step'}}" class="rp-step-num">{{item.no}}</text>
+        <text class="rp-line-text">{{item.text}}</text>
+      </view>
+      <view wx:if="{{recipeView.lines.length === 0}}" class="rp-tip">这道菜还没有做法内容</view>
+    </scroll-view>
+
+    <view wx:if="{{isGuest}}" class="rp-guest-tip">访客不能修改菜单，请让家庭成员添加</view>
+    <view wx:else class="rp-actions">
+      <picker class="rp-cat" mode="selector" range="{{catNames}}" value="{{catIndex}}" bindchange="onCatChange">
+        <view class="rp-cat-inner">加到：{{catNames[catIndex] || '家常菜'}} ▾</view>
+      </picker>
+      <view class="rp-add {{adding ? 'rp-add-busy' : ''}}" bindtap="addToMenu">{{adding ? '加入中…' : '＋ 加到我的菜单'}}</view>
+    </view>
+
+    <view class="rp-close" bindtap="closeRecipe">关闭</view>
+  </view>
+</view>

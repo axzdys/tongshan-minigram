@@ -53,5 +53,14 @@
     <text class="entry-arrow">›</text>
   </view>
 
+  <!-- 菜谱数据库：浏览自建菜谱库，看做法并一键加入自家菜单 -->
+  <view wx:if="{{roleType !== 'guest'}}" class="card entry" bindtap="goRecipeDb" hover-class="btn-hover">
+    <view class="entry-main">
+      <view class="entry-title">菜谱数据库</view>
+      <view class="entry-sub">浏览菜谱库，看做法并一键加到自家菜单</view>
+    </view>
+    <text class="entry-arrow">›</text>
+  </view>
+
   <view class="tip">身份只是标签，家庭成员和朋友都能点餐；访客需经你「接受」才能进入备餐。「今天谁下厨」每天 0 点自动重置。</view>
 </view>

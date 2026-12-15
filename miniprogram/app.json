@@ -6,7 +6,8 @@
     "pages/settings/settings",
     "pages/profile/profile",
     "pages/family/family",
-    "pages/menu-admin/menu-admin"
+    "pages/menu-admin/menu-admin",
+    "pages/recipe-db/recipe-db"
   ],
   "window": {
     "navigationBarTitleText": "家庭点餐",

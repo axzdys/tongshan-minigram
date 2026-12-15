@@ -800,8 +800,9 @@ Page({
       success: function (res) {
         var file = res.tempFiles && res.tempFiles[0];
         if (!file) return;
-        if (file.size && file.size > 2 * 1024 * 1024) {
-          wx.showToast({ title: '图片别超过 2MB', icon: 'none' });
+        // 上传前会 wx.compressImage（quality 70）压小，原图上限放宽到 10MB，大图不再直接被拒
+        if (file.size && file.size > 10 * 1024 * 1024) {
+          wx.showToast({ title: '图片别超过 10MB', icon: 'none' });
           return;
         }
         store.saveDishImage(file.tempFilePath).then(function (saved) {

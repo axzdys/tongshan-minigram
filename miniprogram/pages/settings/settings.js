@@ -47,10 +47,10 @@ Page({
     this.loadApprovals();
   },
 
-  // 待我处理的访客特批
+  // 待我处理的访客特批：走读缓存，切回设置页先秒显上次结果，10 秒内不重复打云函数
   loadApprovals: function () {
     var self = this;
-    store.listGuestApprovals().then(function (list) {
+    cloud.refresh(function () { return store.listGuestApprovals(); }, 'guestApprovals', function (list) {
       var arr = (list || []).map(function (o) {
         var items = o.items || [];
         var dishText = items.map(function (it) { return it.name + (it.note ? '（' + it.note + '）' : '') + 'x' + it.qty; }).join('、');
@@ -88,6 +88,11 @@ Page({
     wx.navigateTo({ url: '/pages/menu-admin/menu-admin' });
   },
 
+  // 菜谱数据库（Supabase 自建库）：看做法并加入我的菜单
+  goRecipeDb: function () {
+    wx.navigateTo({ url: '/pages/recipe-db/recipe-db' });
+  },
+
   // —— 处理访客特批 ——
   approve: function (e) {
     var id = e.currentTarget.dataset.id;
@@ -98,6 +103,7 @@ Page({
       cloud.invalidate('listOrders');
       cloud.invalidate('getKitchen');
       cloud.invalidate('getState');
+      cloud.invalidate('guestApprovals'); // 列表变了，必须清掉，否则 10 秒内还显示已处理那条
       self.loadApprovals();
       wx.showToast({ title: '已同意，进入备餐', icon: 'none' });
     }).catch(function (err) {
@@ -114,6 +120,7 @@ Page({
       wx.hideLoading();
       cloud.invalidate('listOrders');
       cloud.invalidate('getState');
+      cloud.invalidate('guestApprovals'); // 同上：清缓存再拉，避免显示已处理的旧条目
       self.loadApprovals();
       wx.showToast({ title: '已拒绝', icon: 'none' });
     }).catch(function (err) {

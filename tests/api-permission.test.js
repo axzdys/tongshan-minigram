@@ -103,24 +103,20 @@ function cleanTmp() {
   } catch (e) { /* 清理失败不影响结论 */ }
 }
 
-// 源码补丁：把三处缺失校验补上（只写临时副本，不改业务文件）
-function patchSource(src) {
+// 反向验证：从修复版源码里【剥掉】三处校验，造出「病灶形态」。
+// 只写临时副本，不改业务文件；若断言抓不住，剥离后仍会绿 → 说明测试无效。
+const GUARDS = [
+  "      if (me.roleType === 'guest') throw new Error('访客不能下厨');\n",
+  "      if (me && me.roleType === 'guest') throw new Error('访客不能改菜单');\n",
+  "      if (me && me.roleType === 'guest') throw new Error('访客不能补全菜单');\n"
+];
+function stripGuards(src) {
   let s = src.replace(/\r\n/g, '\n');
-  const before = s;
-
-  const a1 = "if (action === 'setChef') {\n      const me = await getMember(OPENID);\n      if (!me || !me.nick) throw new Error('先在「家人」页填一下你的称呼');";
-  const b1 = a1 + "\n      if (me.roleType === 'guest') throw new Error('访客不能下厨');";
-  s = s.replace(a1, b1);
-
-  const a2 = "      const me = await getMember(OPENID);\n      const patch = {\n        menu: menu,\n        categories: categories,";
-  const b2 = "      const me = await getMember(OPENID);\n      if (me && me.roleType === 'guest') throw new Error('访客不能改菜单');\n      const patch = {\n        menu: menu,\n        categories: categories,";
-  s = s.replace(a2, b2);
-
-  const a3 = "    if (action === 'backfillMenuImages') {\n      const doc = await getMenuDoc(FID);";
-  const b3 = "    if (action === 'backfillMenuImages') {\n      const _me = await getMember(OPENID);\n      if (_me && _me.roleType === 'guest') throw new Error('访客不能补全菜单');\n      const doc = await getMenuDoc(FID);";
-  s = s.replace(a3, b3);
-
-  return { src: s, anchored: [a1, a2, a3].every((a) => before.indexOf(a) >= 0) && s !== before };
+  let hits = 0;
+  GUARDS.forEach(function (g) {
+    if (s.indexOf(g) >= 0) { s = s.replace(g, ''); hits++; }
+  });
+  return { src: s, hits: hits };
 }
 
 async function main() {
@@ -186,38 +182,39 @@ async function main() {
     ok(r && r.ok === false, '访客触发后台补全被拒', '实际返回 ' + fmt(r));
   }
 
-  // ---------- 反向验证：补上校验后，上述「缺陷验证」必须转绿 ----------
-  console.log('\n【反向验证】给临时副本补上三处校验，缺陷用例如应变绿');
+  // ---------- 反向验证：剥掉三处校验后，访客必须能重新越权 ----------
+  // 若剥离后仍然「被拒」，说明断言没抓住真代码（假绿），此处必须红。
+  console.log('\n【反向验证】剥掉三处校验，缺陷用例如应重新变红（证明断言抓得住）');
   {
     const src = fs.readFileSync(API_FILE, 'utf8');
-    const p = patchSource(src);
-    ok(p.anchored, '三个补丁锚点均命中（源码形态符合预期）', '锚点失配则反向验证无效');
-    if (p.anchored) {
+    const sp = stripGuards(src);
+    ok(sp.hits === 3, '三处校验均能定位并剥离（源码形态符合预期）', '命中 ' + sp.hits + '/3，锚点失配则反向验证无效');
+    if (sp.hits === 3) {
       fs.mkdirSync(TMP_DIR, { recursive: true });
-      const tmpFile = path.join(TMP_DIR, 'api-fixed.js');
-      fs.writeFileSync(tmpFile, p.src, 'utf8');
+      const tmpFile = path.join(TMP_DIR, 'api-broken.js');
+      fs.writeFileSync(tmpFile, sp.src, 'utf8');
       try {
         {
           const { api, db } = loadApi(baseSeed(), tmpFile);
           ctxRef.openid = 'guest1';
           const r = await api.main({ action: 'setChef' });
           const st = db._dump().family_state.find((x) => x._id === 'f1');
-          ok(r && r.ok === false, '补丁后：访客 setChef 被拒（应绿）', fmt(r));
-          ok(!(st && st.chefOpenid === 'guest1'), '补丁后：访客未成为今日厨师（应绿）', 'chefOpenid=' + fmt(st && st.chefOpenid));
+          ok(r && r.ok === true, '剥离后：guest setChef 确实放行（断言会红）', fmt(r));
+          ok(!!(st && st.chefOpenid === 'guest1'), '剥离后：访客确实成为厨师', 'chefOpenid=' + fmt(st && st.chefOpenid));
         }
         {
           const { api, db } = loadApi(baseSeed(), tmpFile);
           ctxRef.openid = 'guest1';
           const r = await api.main({ action: 'saveMenu', menu: [], categories: [] });
           const doc = db._dump().menu.find((x) => x._id === 'menu_f1');
-          ok(r && r.ok === false, '补丁后：访客 saveMenu 被拒（应绿）', fmt(r));
-          ok(!!doc && Array.isArray(doc.menu) && doc.menu.length === 1, '补丁后：菜单未被清空（应绿）', '条数=' + (doc && doc.menu && doc.menu.length));
+          ok(r && r.ok === true, '剥离后：guest saveMenu 确实放行（断言会红）', fmt(r));
+          ok(!!doc && Array.isArray(doc.menu) && doc.menu.length === 0, '剥离后：菜单确实被清空', '条数=' + (doc && doc.menu && doc.menu.length));
         }
         {
           const { api } = loadApi(baseSeed(), tmpFile);
           ctxRef.openid = 'guest1';
           const r = await api.main({ action: 'backfillMenuImages' });
-          ok(r && r.ok === false, '补丁后：访客补全被拒（应绿）', fmt(r));
+          ok(r && r.ok === true, '剥离后：guest backfill 确实放行（断言会红）', fmt(r));
         }
       } finally {
         cleanTmp();

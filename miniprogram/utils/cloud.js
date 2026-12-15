@@ -7,6 +7,8 @@
 // 自托管模式：小程序端没有 openid，用每台手机本地生成的 uid 当身份。
 // 体验版可用 http://<局域网IP>:3000（开发者工具已设 urlCheck:false）。
 
+const imageCompress = require('./image-compress.js');
+
 const USE_HTTP = false;
 const API_BASE = 'http://192.168.1.100:3000'; // 自托管时改成你电脑/服务器的地址
 
@@ -111,8 +113,15 @@ function httpCall(action, data) {
   if (action === 'markMessagesRead') return http('POST', '/api/messages/read', { uid: uid, ids: d.ids });
   if (action === 'leaveFamily') return http('POST', '/api/family/leave', { uid: uid, successor: d.successor });
   if (action === 'dissolveFamily') return http('POST', '/api/family/dissolve', { uid: uid });
+  // 家庭主管理家人：改称呼 / 角色、移出家庭
+  if (action === 'renameMember') return http('POST', '/api/family/member/rename', { uid: uid, openid: d.openid, nick: d.nick, role: d.role });
+  if (action === 'removeMember') return http('POST', '/api/family/member/remove', { uid: uid, openid: d.openid });
   if (action === 'backfillMenuImages') return http('POST', '/api/menu/backfill', { uid: uid });
   if (action === 'fetchRecipe') return http('POST', '/api/recipe/fetch', { url: d.url });
+  // 菜谱数据库（Supabase 自建库，只读）：列表/搜索/筛选 + 筛选项 + 按 id 看做法
+  if (action === 'listRecipeDb') return http('GET', '/api/recipe-db/list?keyword=' + encodeURIComponent(d.keyword || '') + '&cuisine=' + encodeURIComponent(d.cuisine || '') + '&book=' + encodeURIComponent(d.book || '') + '&category=' + encodeURIComponent(d.category || '') + '&limit=' + (Number(d.limit) || 30) + '&offset=' + (Number(d.offset) || 0));
+  if (action === 'getRecipeDbFacets') return http('GET', '/api/recipe-db/facets');
+  if (action === 'getRecipeDb') return http('GET', '/api/recipe-db/detail?id=' + encodeURIComponent(d.id || ''));
   if (action === 'enrichDish') return http('POST', '/api/recipe/enrich', {
     name: d.name, page: d.page || 0, exclude: d.exclude || [],
     withRecipe: d.withRecipe !== false,
@@ -188,7 +197,8 @@ const CACHE_TTL = {
   getMenu: 120000,      // 菜单不常变
   getKitchen: 60000,
   listOrders: 60000,
-  listMessages: 30000
+  listMessages: 30000,
+  guestApprovals: 30000 // 待我处理的访客特批（设置页，别每次切页都等一次云函数）
 };
 // 新鲜期：这段时间内切页直接秒显缓存、零请求。
 // 原来 1.5~4s 太短，用户看两眼再切页就重新打一轮云函数，体感就是「卡一下」。
@@ -198,7 +208,8 @@ const FRESH_GAP = {
   getMenu: 15000,
   getKitchen: 8000,
   listOrders: 8000,
-  listMessages: 10000
+  listMessages: 10000,
+  guestApprovals: 10000
 };
 
 function readPersist(key) {
@@ -289,23 +300,27 @@ function updateCache(key, data) { return writeCache(key, data); }
 // 启动预热：冷启动一次云函数并写入缓存，之后切页直接先显，不再白屏等待
 function warmup() {
   if (!available()) return;
+  // 只预热身份/厨师状态（getState）。菜单不在这里预热：
+  // 冷启动首屏就是点餐页，它会自己拉 getMenuBundle；
+  // 而原来的 'warmupMenu' 不在 CACHE_TTL 里，writeCache 会直接丢弃 —— 等于白打一个云函数，
+  // 还和首屏的请求抢同一个云函数实例，体感就是「进页面卡一下」。去掉它零损失。
   refresh(function () { return call('getState'); }, 'getState', function () {}, function () {});
-  // 注意：这里必须用独立的 cacheKey。getMenu 是云端原始数据，菜单页 'getMenu' 缓存的是
-  // 合并过内置菜谱的数据；共用 key 会让页面先闪一下"没菜谱、只有链接"的旧菜单。
-  refresh(function () { return call('getMenu'); }, 'warmupMenu', function () {}, function () {});
 }
 
 // 上传图片到云存储（菜单菜品图）。返回 fileID（形如 cloud://...），各手机都能直接 <image src> 显示。
+// 上传前先压缩（失败自动回退原图），避免把 1MB+ 原图直接传上云。
 function uploadImage(tempFilePath, folder) {
-  return new Promise(function (resolve, reject) {
-    if (!available()) return reject(new Error('云开发未初始化'));
-    var ext = (tempFilePath.match(/\.(\w+)$/) || [null, 'jpg'])[1];
-    var cloudPath = (folder || 'images') + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
-    wx.cloud.uploadFile({
-      cloudPath: cloudPath,
-      filePath: tempFilePath,
-      success: function (res) { resolve(res.fileID); },
-      fail: function (err) { reject(err); }
+  return imageCompress.compressImage(tempFilePath).then(function (src) {
+    return new Promise(function (resolve, reject) {
+      if (!available()) return reject(new Error('云开发未初始化'));
+      var ext = (tempFilePath.match(/\.(\w+)$/) || [null, 'jpg'])[1];
+      var cloudPath = (folder || 'images') + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+      wx.cloud.uploadFile({
+        cloudPath: cloudPath,
+        filePath: src,
+        success: function (res) { resolve(res.fileID); },
+        fail: function (err) { reject(err); }
+      });
     });
   });
 }
@@ -314,29 +329,33 @@ function uploadImage(tempFilePath, folder) {
 //   云开发 → 云存储（返回 cloud:// fileID）
 //   自托管 → 图片转 base64 POST 到 /api/upload（返回 http 域名地址）
 function uploadAvatar(tempFilePath) {
+  // 云开发模式走 uploadImage（内部已压缩）
   if (!USE_HTTP) return uploadImage(tempFilePath, 'avatars');
-  return new Promise(function (resolve, reject) {
-    var fs = wx.getFileSystemManager();
-    fs.readFile({
-      filePath: tempFilePath,
-      encoding: 'base64',
-      success: function (r) {
-        var ext = (tempFilePath.match(/\.(\w+)$/) || [null, 'jpg'])[1].toLowerCase();
-        wx.request({
-          url: API_BASE + '/api/upload',
-          method: 'POST',
-          data: { data: r.data, ext: ext },
-          success: function (res) {
-            if (res.statusCode >= 200 && res.statusCode < 300 && res.data && res.data.url) {
-              resolve(API_BASE + res.data.url);
-            } else {
-              reject(new Error((res.data && res.data.error) || '头像上传失败'));
-            }
-          },
-          fail: function () { reject(new Error('头像上传失败：连不上服务')); }
-        });
-      },
-      fail: function () { reject(new Error('读取头像文件失败')); }
+  // 自托管：先压缩再 base64 POST（server 上传体上限有限，压缩后更稳）
+  return imageCompress.compressImage(tempFilePath).then(function (src) {
+    return new Promise(function (resolve, reject) {
+      var fs = wx.getFileSystemManager();
+      fs.readFile({
+        filePath: src,
+        encoding: 'base64',
+        success: function (r) {
+          var ext = (tempFilePath.match(/\.(\w+)$/) || [null, 'jpg'])[1].toLowerCase();
+          wx.request({
+            url: API_BASE + '/api/upload',
+            method: 'POST',
+            data: { data: r.data, ext: ext },
+            success: function (res) {
+              if (res.statusCode >= 200 && res.statusCode < 300 && res.data && res.data.url) {
+                resolve(API_BASE + res.data.url);
+              } else {
+                reject(new Error((res.data && res.data.error) || '头像上传失败'));
+              }
+            },
+            fail: function () { reject(new Error('头像上传失败：连不上服务')); }
+          });
+        },
+        fail: function () { reject(new Error('读取头像文件失败')); }
+      });
     });
   });
 }

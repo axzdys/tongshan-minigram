@@ -48,6 +48,130 @@
   margin-top: 6rpx;
 }
 
+/* ===== 今日厨师操作（从家庭管理页移过来） ===== */
+.chef-act {
+  margin-top: 20rpx;
+}
+
+.chef-btn {
+  height: 84rpx;
+  line-height: 84rpx;
+  text-align: center;
+  background: var(--primary);
+  color: #fff;
+  border-radius: 42rpx;
+  font-size: 28rpx;
+}
+
+.chef-btn-ghost {
+  background: #fff;
+  color: var(--primary);
+  border: 1rpx solid var(--primary);
+}
+
+.chef-btn-rob {
+  background: #ffb300;
+}
+
+.req-title {
+  font-size: 24rpx;
+  color: #ff6b35;
+  margin-top: 20rpx;
+  font-weight: 600;
+}
+
+.req-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #fff8f4;
+  border-radius: 12rpx;
+  padding: 14rpx 18rpx;
+  margin-top: 12rpx;
+}
+
+.req-nick {
+  font-size: 26rpx;
+  color: #333;
+  font-weight: 500;
+}
+
+.req-actions {
+  display: flex;
+}
+
+.req-btn {
+  font-size: 22rpx;
+  border-radius: 24rpx;
+  padding: 8rpx 22rpx;
+  margin-left: 12rpx;
+}
+
+.req-approve {
+  color: #fff;
+  background: var(--primary);
+}
+
+.req-reject {
+  color: #999;
+  background: #f2f2f2;
+}
+
+/* ===== 戳一戳家人：只放头像和称呼，点头像就戳 ===== */
+.poke-sec {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 20rpx 24rpx;
+  margin-bottom: 20rpx;
+}
+
+.poke-row {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.poke-person {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 25%;
+  margin-bottom: 12rpx;
+}
+
+.poke-av {
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: 50%;
+  background: #f2f2f2;
+  flex-shrink: 0;
+}
+
+.poke-av-emoji {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 44rpx;
+  background: #fff3ec;
+}
+
+.poke-av-initial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30rpx;
+  color: #999;
+}
+
+.poke-nick {
+  font-size: 22rpx;
+  color: #666;
+  margin-top: 8rpx;
+  max-width: 150rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* 区块标题 */
 .section-title {
   font-size: 28rpx;

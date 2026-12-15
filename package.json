@@ -4,6 +4,9 @@
   "private": true,
   "description": "家庭点餐小程序测试（纯 Node，不开微信开发者工具；测试文件在 tests/，不修改业务代码）",
   "scripts": {
-    "test": "node tests/api-permission.test.js"
+    "test": "node tests/api-permission.test.js && node tests/cloud-cache.test.js && node tests/image-compress.test.js",
+    "test:permission": "node tests/api-permission.test.js",
+    "test:cache": "node tests/cloud-cache.test.js",
+    "test:image": "node tests/image-compress.test.js"
   }
 }

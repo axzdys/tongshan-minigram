@@ -14,6 +14,32 @@
       </view>
     </view>
 
+    <!-- 今日厨师操作：原来在「家庭管理」里，现在放在备餐，做饭的地方一眼看到 -->
+    <view wx:if="{{famChef && famChef.isMe}}" class="chef-act">
+      <view class="chef-btn chef-btn-ghost" bindtap="cancelChef" hover-class="btn-hover">取消我下厨</view>
+      <block wx:if="{{chefRequests.length > 0}}">
+        <view class="req-title">有人想接管下厨</view>
+        <view wx:for="{{chefRequests}}" wx:key="openid" class="req-item">
+          <text class="req-nick">{{item.nick}}</text>
+          <view class="req-actions">
+            <view class="req-btn req-approve" data-openid="{{item.openid}}" data-nick="{{item.nick}}" bindtap="approveRequest" hover-class="btn-hover">同意让出</view>
+            <view class="req-btn req-reject" data-openid="{{item.openid}}" bindtap="rejectRequest" hover-class="btn-hover">拒绝</view>
+          </view>
+        </view>
+      </block>
+    </view>
+    <view wx:elif="{{!famChef && famMe && famMe.roleType !== 'guest'}}" class="chef-act">
+      <view class="chef-btn" bindtap="claimChef" hover-class="btn-hover">今天我下厨</view>
+    </view>
+    <block wx:elif="{{famChef && !famChef.isMe}}">
+      <view wx:if="{{meRequested}}" class="chef-act">
+        <view class="chef-btn chef-btn-ghost">已申请接管，等 TA 同意</view>
+      </view>
+      <view wx:elif="{{canRequestChef && famMe && famMe.roleType !== 'guest'}}" class="chef-act">
+        <view class="chef-btn chef-btn-rob" bindtap="requestChef" hover-class="btn-hover">抢厨（申请接管）</view>
+      </view>
+    </block>
+
     <!-- 厨师：确认订单（独立按钮）；出锅后变成「已完成今日菜品」 -->
     <view wx:if="{{finished}}" class="confirm-btn done">✅ 已完成今日菜品</view>
     <view wx:elif="{{canManage && waitConfirm > 0}}" class="confirm-btn" bindtap="confirmOrders" hover-class="btn-hover">
@@ -25,6 +51,18 @@
     <view wx:if="{{!finished}}" class="edit-today" bindtap="openEdit" hover-class="btn-hover">
       <text>✏️ 编辑今日要做的菜</text>
       <text class="edit-today-hint">卖完 / 来不及做，可删除或替换，并通知点菜的人</text>
+    </view>
+  </view>
+
+  <!-- 戳一戳家人：只放头像和称呼，点头像就能戳一下 -->
+  <view wx:if="{{pokeMembers.length > 0}}" class="poke-sec">
+    <view class="poke-row">
+      <view wx:for="{{pokeMembers}}" wx:key="openid" class="poke-person" data-openid="{{item.openid}}" data-nick="{{item.nick}}" bindtap="pokeMember" hover-class="btn-hover">
+        <image wx:if="{{item.avatarType === 'img'}}" class="poke-av" src="{{item.avatarValue}}" mode="aspectFill" lazy-load="true" />
+        <view wx:elif="{{item.avatarType === 'emoji'}}" class="poke-av poke-av-emoji">{{item.avatarValue}}</view>
+        <view wx:else class="poke-av poke-av-initial">{{item.initial}}</view>
+        <text class="poke-nick">{{item.nick}}</text>
+      </view>
     </view>
   </view>
 
